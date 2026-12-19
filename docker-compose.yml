@@ -11,6 +11,7 @@
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-masterdata360}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -28,6 +29,7 @@ services:
 
   api:
     build: .
+    restart: unless-stopped
     environment:
       APP_NAME: MasterData 360
       APP_ENV: development
@@ -45,6 +47,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # /health probes the database too, so this also catches a lost
+    # database connection, not just a dead API process.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   pgdata:
