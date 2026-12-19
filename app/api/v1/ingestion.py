@@ -1,4 +1,5 @@
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
@@ -98,9 +99,28 @@ def get_ingestion(
 def list_ingestions(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    source_system: str | None = Query(default=None, min_length=2, max_length=100),
+    quality_status: Literal["pending", "passed", "warning", "failed"] | None = None,
+    processing_status: Literal[
+        "received",
+        "validated",
+        "duplicate_review",
+        "pending_approval",
+        "approved",
+        "rejected",
+        "failed",
+    ]
+    | None = None,
     db: Session = Depends(get_db),
 ):
-    items, total = list_customer_ingestions(db, limit=limit, offset=offset)
+    items, total = list_customer_ingestions(
+        db,
+        limit=limit,
+        offset=offset,
+        source_system=source_system,
+        quality_status=quality_status,
+        processing_status=processing_status,
+    )
     return {
         "items": items,
         "total": total,

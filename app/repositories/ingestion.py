@@ -68,14 +68,37 @@ def get_customer_ingestion(
 
 
 def list_customer_ingestions(
-    db: Session, limit: int = 20, offset: int = 0
+    db: Session,
+    limit: int = 20,
+    offset: int = 0,
+    source_system: str | None = None,
+    quality_status: str | None = None,
+    processing_status: str | None = None,
 ) -> tuple[list[CustomerIngestion], int]:
+    """List ingestions, newest first, with optional exact-match filters.
+
+    The same filters apply to the total count, so ``total`` always
+    describes the filtered result set, not the whole table.
+    """
+    conditions = []
+    if source_system is not None:
+        conditions.append(CustomerIngestion.source_system == source_system)
+    if quality_status is not None:
+        conditions.append(CustomerIngestion.quality_status == quality_status)
+    if processing_status is not None:
+        conditions.append(
+            CustomerIngestion.processing_status == processing_status
+        )
+
     total = db.execute(
-        select(func.count()).select_from(CustomerIngestion)
+        select(func.count())
+        .select_from(CustomerIngestion)
+        .where(*conditions)
     ).scalar_one()
     items = list(
         db.execute(
             select(CustomerIngestion)
+            .where(*conditions)
             .order_by(CustomerIngestion.id.desc())
             .limit(limit)
             .offset(offset)
