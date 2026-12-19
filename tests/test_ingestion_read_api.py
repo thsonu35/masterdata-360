@@ -59,8 +59,8 @@ def test_get_missing_ingestion_returns_404(client, monkeypatch):
 def test_list_ingestions_pagination(client, monkeypatch):
     seen = {}
 
-    def fake_list(db, limit, offset):
-        seen.update(limit=limit, offset=offset)
+    def fake_list(db, limit, offset, **filters):
+        seen.update(limit=limit, offset=offset, **filters)
         return [make_record(3), make_record(2)], 5
 
     monkeypatch.setattr(ingestion_api, "list_customer_ingestions", fake_list)
@@ -69,7 +69,13 @@ def test_list_ingestions_pagination(client, monkeypatch):
     )
     assert response.status_code == 200
     body = response.json()
-    assert seen == {"limit": 2, "offset": 2}
+    assert seen == {
+        "limit": 2,
+        "offset": 2,
+        "source_system": None,
+        "quality_status": None,
+        "processing_status": None,
+    }
     assert body["total"] == 5
     assert body["limit"] == 2
     assert body["offset"] == 2
