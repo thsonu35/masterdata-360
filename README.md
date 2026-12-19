@@ -72,6 +72,32 @@ table from `db/init.sql`, and serves the API at
 credentials; override them with `POSTGRES_DB`, `POSTGRES_USER` and
 `POSTGRES_PASSWORD` in a `.env` file.
 
+Both services restart automatically (`unless-stopped`) and carry
+healthchecks: PostgreSQL is probed with `pg_isready`, and the API's
+`/health` endpoint also queries the database, so an unhealthy API
+container usually means the database connection is the problem.
+
+Day-to-day commands:
+
+```bash
+docker compose ps            # service + health status
+docker compose logs -f api   # follow API logs (JSON, with request_id)
+docker compose down          # stop, keeping the pgdata volume
+docker compose down -v       # stop and delete the database volume
+```
+
+Two things worth knowing:
+
+- `db/init.sql` only runs the first time the `pgdata` volume is
+  created. After changing it, either apply the change manually with
+  `psql` or reset the volume with `docker compose down -v` (which
+  deletes all local data).
+- Changing `POSTGRES_PASSWORD` in `.env` after the first start does
+  not change the password inside the existing volume; the API and
+  database would then disagree and `/health` would report
+  `disconnected`. Reset the volume or update the role password in
+  PostgreSQL to match.
+
 ### Option B: Run locally
 
 #### 1. Install dependencies
@@ -203,8 +229,9 @@ pytest
 ```
 
 The test suite covers validation rules, the read/filter/stats endpoints,
-structured logging, request-id propagation and error handling, and runs
-without a database connection.
+structured logging, request-id propagation, error handling and the
+Docker assets (Dockerfile, compose file and schema-init script), and
+runs without a database connection.
 
 ## Roadmap
 
