@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -15,6 +17,8 @@ from app.schemas.ingestion import (
     CustomerIngestionResponse,
 )
 from app.services.ingestion import validate_customer_data
+
+logger = logging.getLogger("app.ingestion")
 
 router = APIRouter(
     prefix="/ingestion",
@@ -40,6 +44,17 @@ def ingest_customer(
             validation_result=validation_result,
         )
 
+        logger.info(
+            "customer ingestion %s (quality=%s, warnings=%d)",
+            "created" if result["created"] else "already_exists",
+            validation_result["quality_status"],
+            len(validation_result["warnings"]),
+            extra={
+                "source_system": request.source_system,
+                "ingestion_id": result["ingestion_id"],
+            },
+        )
+
         return {
             "status": "created" if result["created"] else "already_exists",
             "message": result["message"],
@@ -50,6 +65,10 @@ def ingest_customer(
         }
 
     except SQLAlchemyError:
+        logger.exception(
+            "database operation failed during ingestion",
+            extra={"source_system": request.source_system},
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Database operation failed",
