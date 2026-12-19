@@ -21,6 +21,9 @@ upstream system are safe and idempotent.
 - **Read/write separation** — a read-only engine (enforced with
   `default_transaction_read_only=on`) serves reads and health checks, while
   ingestion writes go through a separate engine.
+- **Filtered reads** — list ingestions newest-first with pagination and
+  optional `source_system`, `quality_status` and `processing_status`
+  filters, or fetch a single record by ID.
 - **Health endpoint** — verifies database connectivity with a live query.
 
 ## Tech stack
@@ -126,6 +129,19 @@ Sending the same `source_system` and `source_record_id` again returns
 `"status": "already_exists"` with the original `ingestion_id`. Records with
 missing or malformed optional fields are still accepted, with
 `"quality_status": "warning"` and a `warnings` list describing each issue.
+
+### List and filter ingestions
+
+```http
+GET /api/v1/ingestion/customers?source_system=crm&quality_status=warning&limit=20&offset=0
+GET /api/v1/ingestion/customers/{ingestion_id}
+```
+
+The list endpoint returns `{items, total, limit, offset}` newest-first.
+`source_system`, `quality_status` (`pending`, `passed`, `warning`,
+`failed`) and `processing_status` (`received`, `validated`,
+`duplicate_review`, `pending_approval`, `approved`, `rejected`, `failed`)
+are optional exact-match filters, and `total` counts the filtered set.
 
 ### Health check
 
