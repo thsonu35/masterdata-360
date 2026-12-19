@@ -1,0 +1,155 @@
+# MasterData 360
+
+MasterData 360 is a FastAPI service for ingesting customer master data from
+external source systems into a PostgreSQL staging area. Each record is
+validated for basic data quality, stored with its original payload, and
+deduplicated by source system and source record ID, so retries from an
+upstream system are safe and idempotent.
+
+## Features
+
+- **Customer ingestion API** — accept customer records from any source system
+  over a single REST endpoint.
+- **Idempotent writes** — a unique constraint on
+  `(source_system, source_record_id)` means re-sending the same record
+  returns the existing ingestion instead of creating a duplicate.
+- **Data-quality checks** — missing contact details and malformed phone or
+  GST numbers are reported as warnings with a `quality_status` of `passed`
+  or `warning`, without rejecting the record outright.
+- **Raw payload retention** — the original request is stored as JSONB in
+  PostgreSQL for auditability and later reprocessing.
+- **Read/write separation** — a read-only engine (enforced with
+  `default_transaction_read_only=on`) serves reads and health checks, while
+  ingestion writes go through a separate engine.
+- **Health endpoint** — verifies database connectivity with a live query.
+
+## Tech stack
+
+- Python 3.12, FastAPI, Pydantic v2
+- SQLAlchemy 2.0 with psycopg 3
+- PostgreSQL (JSONB staging table in the `mdm_staging` schema)
+
+## Project structure
+
+```text
+app/
+├── main.py                  # FastAPI app, root and health endpoints
+├── api/v1/ingestion.py      # HTTP layer: POST /api/v1/ingestion/customers
+├── schemas/ingestion.py     # Pydantic request models
+├── services/ingestion.py    # Data-quality validation rules
+├── repositories/ingestion.py# Database writes (idempotent insert)
+├── models/ingestion.py      # SQLAlchemy model for the staging table
+├── core/config.py           # Environment-based settings
+└── database/                # Engines, sessions and FastAPI dependencies
+tests/
+└── test_ingestion_validation.py
+```
+
+## Getting started
+
+### 1. Install dependencies
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. Configure the database connection
+
+Copy the example environment file and fill in your PostgreSQL details:
+
+```bash
+cp .env.example .env
+```
+
+| Variable            | Description                              |
+| ------------------- | ---------------------------------------- |
+| `DATABASE_HOST`     | PostgreSQL host                          |
+| `DATABASE_PORT`     | PostgreSQL port (default `5432`)         |
+| `DATABASE_NAME`     | Database name                            |
+| `DATABASE_USER`     | Database user                            |
+| `DATABASE_PASSWORD` | Database password                        |
+| `DATABASE_SSLMODE`  | SSL mode, e.g. `require` or `prefer`     |
+
+The staging table is expected at `mdm_staging.customer_ingestion` with a
+unique constraint named `uq_customer_source_record` on
+`(source_system, source_record_id)`.
+
+### 3. Run the API
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Interactive API docs are then available at <http://127.0.0.1:8000/docs>.
+
+## API
+
+### Ingest a customer
+
+```http
+POST /api/v1/ingestion/customers
+Content-Type: application/json
+```
+
+```json
+{
+  "source_system": "crm",
+  "source_record_id": "CUST-1001",
+  "customer": {
+    "customer_name": "Acme Traders",
+    "email": "accounts@acme.example",
+    "phone": "+91 98765 43210",
+    "city": "Pune",
+    "country": "India",
+    "gst_number": "27ABCDE1234F1Z5",
+    "customer_type": "business"
+  }
+}
+```
+
+Response (`201 Created`):
+
+```json
+{
+  "status": "created",
+  "message": "Customer ingestion saved successfully",
+  "ingestion_id": 42,
+  "source_system": "crm",
+  "quality_status": "passed",
+  "warnings": []
+}
+```
+
+Sending the same `source_system` and `source_record_id` again returns
+`"status": "already_exists"` with the original `ingestion_id`. Records with
+missing or malformed optional fields are still accepted, with
+`"quality_status": "warning"` and a `warnings` list describing each issue.
+
+### Health check
+
+```http
+GET /health
+```
+
+Returns `{"status": "healthy", "database": "connected"}` when the database
+answers a `SELECT 1` probe.
+
+## Running tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The test suite covers the data-quality validation rules and runs without a
+database connection.
+
+## Roadmap
+
+- Duplicate detection and review workflow for near-matching customers
+- Approval flow (`pending_approval` → `approved` / `rejected`) before
+  promotion from staging to the golden record
+- Alembic migrations for the staging schema
+- Authentication and per-source-system API keys
