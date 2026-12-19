@@ -1,0 +1,50 @@
+# MasterData 360 — full local stack: API + PostgreSQL.
+#
+#   docker compose up --build
+#   API docs:  http://127.0.0.1:8000/docs
+#   Health:    http://127.0.0.1:8000/health
+#
+# Override the database credentials with a .env file next to this file
+# (POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD). The defaults below
+# are for local development only.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-masterdata360}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Creates the mdm_staging schema + customer_ingestion table
+      # the first time the database volume is initialised.
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-masterdata360}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      APP_NAME: MasterData 360
+      APP_ENV: development
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: ${LOG_JSON:-true}
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: ${POSTGRES_DB:-masterdata360}
+      DATABASE_USER: ${POSTGRES_USER:-postgres}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      # Local container network has no TLS; prefer falls back to plain.
+      DATABASE_SSLMODE: prefer
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
