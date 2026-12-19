@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database.dependencies import get_db, get_write_db
 from app.repositories.ingestion import (
     get_customer_ingestion,
+    get_ingestion_stats,
     list_customer_ingestions,
     save_customer_ingestion,
 )
@@ -16,6 +17,7 @@ from app.schemas.ingestion import (
     CustomerIngestionDetail,
     CustomerIngestionListResponse,
     CustomerIngestionResponse,
+    IngestionStatsResponse,
 )
 from app.services.ingestion import validate_customer_data
 
@@ -127,3 +129,14 @@ def list_ingestions(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get(
+    "/stats",
+    response_model=IngestionStatsResponse,
+)
+def ingestion_stats(
+    db: Session = Depends(get_db),
+):
+    """Counts by quality status, processing status and source system."""
+    return get_ingestion_stats(db)

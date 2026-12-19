@@ -61,3 +61,12 @@ class CustomerIngestionListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class IngestionStatsResponse(BaseModel):
+    """Aggregate counts across all ingested customer records."""
+
+    total: int
+    by_quality_status: dict[str, int] = Field(default_factory=dict)
+    by_processing_status: dict[str, int] = Field(default_factory=dict)
+    by_source_system: dict[str, int] = Field(default_factory=dict)

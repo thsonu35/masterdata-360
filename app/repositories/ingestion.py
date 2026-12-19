@@ -105,3 +105,26 @@ def list_customer_ingestions(
         ).scalars()
     )
     return items, total
+
+
+def get_ingestion_stats(db: Session) -> dict:
+    """Aggregate ingestion counts by quality, processing and source."""
+
+    def counts_by(column) -> dict[str, int]:
+        rows = db.execute(
+            select(column, func.count())
+            .select_from(CustomerIngestion)
+            .group_by(column)
+            .order_by(func.count().desc(), column)
+        ).all()
+        return {value: count for value, count in rows}
+
+    total = db.execute(
+        select(func.count()).select_from(CustomerIngestion)
+    ).scalar_one()
+    return {
+        "total": total,
+        "by_quality_status": counts_by(CustomerIngestion.quality_status),
+        "by_processing_status": counts_by(CustomerIngestion.processing_status),
+        "by_source_system": counts_by(CustomerIngestion.source_system),
+    }
