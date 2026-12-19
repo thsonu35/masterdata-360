@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -58,3 +58,27 @@ def save_customer_ingestion(
     except Exception:
         db.rollback()
         raise
+
+def get_customer_ingestion(
+    db: Session, ingestion_id: int
+) -> CustomerIngestion | None:
+    return db.execute(
+        select(CustomerIngestion).where(CustomerIngestion.id == ingestion_id)
+    ).scalar_one_or_none()
+
+
+def list_customer_ingestions(
+    db: Session, limit: int = 20, offset: int = 0
+) -> tuple[list[CustomerIngestion], int]:
+    total = db.execute(
+        select(func.count()).select_from(CustomerIngestion)
+    ).scalar_one()
+    items = list(
+        db.execute(
+            select(CustomerIngestion)
+            .order_by(CustomerIngestion.id.desc())
+            .limit(limit)
+            .offset(offset)
+        ).scalars()
+    )
+    return items, total

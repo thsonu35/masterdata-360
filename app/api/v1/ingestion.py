@@ -1,11 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.database.dependencies import get_write_db
-from app.repositories.ingestion import save_customer_ingestion
+from app.database.dependencies import get_db, get_write_db
+from app.repositories.ingestion import (
+    get_customer_ingestion,
+    list_customer_ingestions,
+    save_customer_ingestion,
+)
 from app.schemas.ingestion import (
     CustomerIngestionRequest,
+    CustomerIngestionDetail,
+    CustomerIngestionListResponse,
     CustomerIngestionResponse,
 )
 from app.services.ingestion import validate_customer_data
@@ -48,3 +54,37 @@ def ingest_customer(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Database operation failed",
         )
+
+@router.get(
+    "/customers/{ingestion_id}",
+    response_model=CustomerIngestionDetail,
+)
+def get_ingestion(
+    ingestion_id: int,
+    db: Session = Depends(get_db),
+):
+    ingestion = get_customer_ingestion(db, ingestion_id)
+    if ingestion is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer ingestion not found",
+        )
+    return ingestion
+
+
+@router.get(
+    "/customers",
+    response_model=CustomerIngestionListResponse,
+)
+def list_ingestions(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    items, total = list_customer_ingestions(db, limit=limit, offset=offset)
+    return {
+        "items": items,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
