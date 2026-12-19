@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -19,3 +20,44 @@ class CustomerIngestionRequest(BaseModel):
     source_system: str = Field(min_length=2, max_length=100)
     source_record_id: str = Field(min_length=1, max_length=100)
     customer: CustomerPayload
+
+class ValidationWarning(BaseModel):
+    field: str
+    message: str
+    severity: str = "warning"
+
+
+class CustomerIngestionResponse(BaseModel):
+    """Response returned after a customer record is ingested."""
+
+    status: Literal["created", "already_exists"]
+    message: str
+    ingestion_id: int
+    source_system: str
+    quality_status: str
+    warnings: list[ValidationWarning] = Field(default_factory=list)
+
+
+class CustomerIngestionDetail(BaseModel):
+    """A stored ingestion record as returned by the read endpoints."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_system: str
+    source_record_id: str
+    raw_payload: dict
+    quality_status: str
+    processing_status: str
+    validation_warnings: list[ValidationWarning] = Field(default_factory=list)
+    received_at: datetime
+    processed_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class CustomerIngestionListResponse(BaseModel):
+    items: list[CustomerIngestionDetail]
+    total: int
+    limit: int
+    offset: int

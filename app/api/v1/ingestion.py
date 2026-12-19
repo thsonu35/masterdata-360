@@ -4,7 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_write_db
 from app.repositories.ingestion import save_customer_ingestion
-from app.schemas.ingestion import CustomerIngestionRequest
+from app.schemas.ingestion import (
+    CustomerIngestionRequest,
+    CustomerIngestionResponse,
+)
 from app.services.ingestion import validate_customer_data
 
 router = APIRouter(
@@ -16,6 +19,7 @@ router = APIRouter(
 @router.post(
     "/customers",
     status_code=status.HTTP_201_CREATED,
+    response_model=CustomerIngestionResponse,
 )
 def ingest_customer(
     request: CustomerIngestionRequest,
