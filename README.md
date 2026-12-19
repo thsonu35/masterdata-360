@@ -24,6 +24,12 @@ upstream system are safe and idempotent.
 - **Filtered reads** — list ingestions newest-first with pagination and
   optional `source_system`, `quality_status` and `processing_status`
   filters, or fetch a single record by ID.
+- **Ingestion stats** — aggregate counts by quality status, processing
+  status and source system for a quick data-quality overview.
+- **Structured logging** — JSON logs with a per-request `request_id`,
+  access logs and a consistent error envelope.
+- **Docker stack** — `docker compose up --build` runs the API and
+  PostgreSQL together and creates the staging schema automatically.
 - **Health endpoint** — verifies database connectivity with a live query.
 
 ## Tech stack
@@ -37,20 +43,38 @@ upstream system are safe and idempotent.
 ```text
 app/
 ├── main.py                  # FastAPI app, root and health endpoints
-├── api/v1/ingestion.py      # HTTP layer: POST /api/v1/ingestion/customers
-├── schemas/ingestion.py     # Pydantic request models
+├── api/v1/ingestion.py      # HTTP layer: ingest, list/filter, stats
+├── schemas/ingestion.py     # Pydantic request/response models
 ├── services/ingestion.py    # Data-quality validation rules
-├── repositories/ingestion.py# Database writes (idempotent insert)
+├── repositories/ingestion.py# DB access: idempotent insert, reads, stats
 ├── models/ingestion.py      # SQLAlchemy model for the staging table
-├── core/config.py           # Environment-based settings
-└── database/                # Engines, sessions and FastAPI dependencies
-tests/
-└── test_ingestion_validation.py
+├── core/                    # Config, JSON logging, middleware, errors
+└── database/                # Read/write engines, sessions, dependencies
+db/
+└── init.sql                 # Staging schema, created by docker compose
+tests/                       # Validation, read API, filters, stats,
+                             # logging/request-id and error-handler tests
+Dockerfile                   # API image (non-root, healthcheck)
+docker-compose.yml           # API + PostgreSQL local stack
 ```
 
 ## Getting started
 
-### 1. Install dependencies
+### Option A: Docker (recommended)
+
+```bash
+docker compose up --build
+```
+
+This starts PostgreSQL, creates the `mdm_staging.customer_ingestion`
+table from `db/init.sql`, and serves the API at
+<http://127.0.0.1:8000/docs>. Local defaults are used for the database
+credentials; override them with `POSTGRES_DB`, `POSTGRES_USER` and
+`POSTGRES_PASSWORD` in a `.env` file.
+
+### Option B: Run locally
+
+#### 1. Install dependencies
 
 ```bash
 python -m venv .venv
@@ -58,7 +82,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Configure the database connection
+#### 2. Configure the database connection
 
 Copy the example environment file and fill in your PostgreSQL details:
 
@@ -77,9 +101,10 @@ cp .env.example .env
 
 The staging table is expected at `mdm_staging.customer_ingestion` with a
 unique constraint named `uq_customer_source_record` on
-`(source_system, source_record_id)`.
+`(source_system, source_record_id)`. Running `db/init.sql` against your
+database creates the schema, table and filter indexes.
 
-### 3. Run the API
+#### 3. Run the API
 
 ```bash
 uvicorn app.main:app --reload
@@ -143,6 +168,24 @@ The list endpoint returns `{items, total, limit, offset}` newest-first.
 `duplicate_review`, `pending_approval`, `approved`, `rejected`, `failed`)
 are optional exact-match filters, and `total` counts the filtered set.
 
+### Ingestion stats
+
+```http
+GET /api/v1/ingestion/stats
+```
+
+Returns the total record count plus breakdowns by quality status,
+processing status and source system:
+
+```json
+{
+  "total": 5,
+  "by_quality_status": {"passed": 3, "warning": 2},
+  "by_processing_status": {"validated": 5},
+  "by_source_system": {"crm": 4, "erp": 1}
+}
+```
+
 ### Health check
 
 ```http
@@ -159,8 +202,9 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The test suite covers the data-quality validation rules and runs without a
-database connection.
+The test suite covers validation rules, the read/filter/stats endpoints,
+structured logging, request-id propagation and error handling, and runs
+without a database connection.
 
 ## Roadmap
 
