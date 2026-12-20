@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Identity,
+    Index,
     String,
     UniqueConstraint,
     func,
@@ -37,6 +38,14 @@ class CustomerIngestion(Base):
             )
             """,
             name="chk_processing_status",
+        ),
+        # Support the filtered list endpoint (source / quality /
+        # processing). Declared here, not just in db/init.sql, so
+        # Alembic autogenerate sees the same indexes the database has.
+        Index("ix_customer_ingestion_source_system", "source_system"),
+        Index("ix_customer_ingestion_quality_status", "quality_status"),
+        Index(
+            "ix_customer_ingestion_processing_status", "processing_status"
         ),
         {"schema": "mdm_staging"},
     )
