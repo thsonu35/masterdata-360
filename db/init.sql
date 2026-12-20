@@ -2,6 +2,11 @@
 -- Runs automatically on first start of the docker-compose PostgreSQL
 -- service (mounted into /docker-entrypoint-initdb.d/). Safe to re-run:
 -- every statement is idempotent.
+--
+-- Schema changes after first boot belong in Alembic revisions under
+-- migrations/versions/ (see docs/migrations.md), not here. This file
+-- must stay identical to the baseline revision 0001; a database
+-- created from it should be stamped with `alembic stamp head`.
 
 CREATE SCHEMA IF NOT EXISTS mdm_staging;
 

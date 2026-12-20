@@ -30,12 +30,14 @@ upstream system are safe and idempotent.
   access logs and a consistent error envelope.
 - **Docker stack** — `docker compose up --build` runs the API and
   PostgreSQL together and creates the staging schema automatically.
+- **Database migrations** — Alembic revisions manage the staging
+  schema; see [docs/migrations.md](docs/migrations.md).
 - **Health endpoint** — verifies database connectivity with a live query.
 
 ## Tech stack
 
 - Python 3.12, FastAPI, Pydantic v2
-- SQLAlchemy 2.0 with psycopg 3
+- SQLAlchemy 2.0 with psycopg 3, Alembic for migrations
 - PostgreSQL (JSONB staging table in the `mdm_staging` schema)
 
 ## Project structure
@@ -52,6 +54,8 @@ app/
 └── database/                # Read/write engines, sessions, dependencies
 db/
 └── init.sql                 # Staging schema, created by docker compose
+migrations/                  # Alembic revisions for mdm_staging
+docs/migrations.md           # Migration guide (upgrade, stamp, generate)
 tests/                       # Validation, read API, filters, stats,
                              # logging/request-id and error-handler tests
 Dockerfile                   # API image (non-root, healthcheck)
@@ -127,8 +131,15 @@ cp .env.example .env
 
 The staging table is expected at `mdm_staging.customer_ingestion` with a
 unique constraint named `uq_customer_source_record` on
-`(source_system, source_record_id)`. Running `db/init.sql` against your
-database creates the schema, table and filter indexes.
+`(source_system, source_record_id)`. Create it with Alembic:
+
+```bash
+alembic upgrade head
+```
+
+If the table already exists because `db/init.sql` created it (for
+example a docker-compose database), run `alembic stamp head` once
+instead. See [docs/migrations.md](docs/migrations.md) for details.
 
 #### 3. Run the API
 
@@ -230,13 +241,14 @@ pytest
 
 The test suite covers validation rules, the read/filter/stats endpoints,
 structured logging, request-id propagation, error handling and the
-Docker assets (Dockerfile, compose file and schema-init script), and
-runs without a database connection.
+Docker assets (Dockerfile, compose file and schema-init script) and
+the Alembic migrations (revision graph, offline upgrade/downgrade SQL
+and parity between the baseline migration, the model and
+`db/init.sql`), and runs without a database connection.
 
 ## Roadmap
 
 - Duplicate detection and review workflow for near-matching customers
 - Approval flow (`pending_approval` → `approved` / `rejected`) before
   promotion from staging to the golden record
-- Alembic migrations for the staging schema
 - Authentication and per-source-system API keys
