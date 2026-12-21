@@ -17,8 +17,10 @@ from app.schemas.ingestion import (
     CustomerIngestionDetail,
     CustomerIngestionListResponse,
     CustomerIngestionResponse,
+    DuplicateCheckResponse,
     IngestionStatsResponse,
 )
+from app.services.duplicates import find_duplicates
 from app.services.ingestion import validate_customer_data
 
 logger = logging.getLogger("app.ingestion")
@@ -140,3 +142,30 @@ def ingestion_stats(
 ):
     """Counts by quality status, processing status and source system."""
     return get_ingestion_stats(db)
+
+
+@router.get(
+    "/customers/{ingestion_id}/duplicates",
+    response_model=DuplicateCheckResponse,
+)
+def check_duplicates(
+    ingestion_id: int,
+    db: Session = Depends(get_db),
+):
+    """Records that look like the same customer as this one.
+
+    Matches on normalised email, phone and GSTIN inside the stored
+    payloads; each candidate carries a score and the fields that
+    matched. Nothing is merged -- this only surfaces candidates for
+    review.
+    """
+    ingestion = get_customer_ingestion(db, ingestion_id)
+    if ingestion is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer ingestion not found",
+        )
+    return {
+        "ingestion_id": ingestion_id,
+        "duplicates": find_duplicates(db, ingestion),
+    }

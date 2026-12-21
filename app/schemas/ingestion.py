@@ -70,3 +70,21 @@ class IngestionStatsResponse(BaseModel):
     by_quality_status: dict[str, int] = Field(default_factory=dict)
     by_processing_status: dict[str, int] = Field(default_factory=dict)
     by_source_system: dict[str, int] = Field(default_factory=dict)
+
+
+class DuplicateMatch(BaseModel):
+    """One record that may be the same customer as another."""
+
+    ingestion_id: int
+    source_system: str
+    source_record_id: str
+    score: int
+    classification: Literal["probable", "possible"]
+    matched_fields: list[str] = Field(default_factory=list)
+
+
+class DuplicateCheckResponse(BaseModel):
+    """Duplicate candidates for one ingestion, best match first."""
+
+    ingestion_id: int
+    duplicates: list[DuplicateMatch] = Field(default_factory=list)
