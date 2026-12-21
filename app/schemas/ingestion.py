@@ -27,6 +27,17 @@ class ValidationWarning(BaseModel):
     severity: str = "warning"
 
 
+class DuplicateMatch(BaseModel):
+    """One record that may be the same customer as another."""
+
+    ingestion_id: int
+    source_system: str
+    source_record_id: str
+    score: int
+    classification: Literal["probable", "possible"]
+    matched_fields: list[str] = Field(default_factory=list)
+
+
 class CustomerIngestionResponse(BaseModel):
     """Response returned after a customer record is ingested."""
 
@@ -35,7 +46,9 @@ class CustomerIngestionResponse(BaseModel):
     ingestion_id: int
     source_system: str
     quality_status: str
+    processing_status: str = "validated"
     warnings: list[ValidationWarning] = Field(default_factory=list)
+    duplicates: list[DuplicateMatch] = Field(default_factory=list)
 
 
 class CustomerIngestionDetail(BaseModel):
@@ -71,16 +84,6 @@ class IngestionStatsResponse(BaseModel):
     by_processing_status: dict[str, int] = Field(default_factory=dict)
     by_source_system: dict[str, int] = Field(default_factory=dict)
 
-
-class DuplicateMatch(BaseModel):
-    """One record that may be the same customer as another."""
-
-    ingestion_id: int
-    source_system: str
-    source_record_id: str
-    score: int
-    classification: Literal["probable", "possible"]
-    matched_fields: list[str] = Field(default_factory=list)
 
 
 class DuplicateCheckResponse(BaseModel):

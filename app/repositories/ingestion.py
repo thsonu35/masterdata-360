@@ -1,4 +1,4 @@
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -182,3 +182,19 @@ def find_duplicate_candidates(
     if exclude_id is not None:
         statement = statement.where(CustomerIngestion.id != exclude_id)
     return list(db.execute(statement).scalars())
+
+
+def set_processing_status(
+    db: Session, ingestion_id: int, processing_status: str
+) -> None:
+    """Move one ingestion to a new processing status and commit."""
+    try:
+        db.execute(
+            update(CustomerIngestion)
+            .where(CustomerIngestion.id == ingestion_id)
+            .values(processing_status=processing_status)
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise

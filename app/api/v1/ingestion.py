@@ -11,6 +11,7 @@ from app.repositories.ingestion import (
     get_ingestion_stats,
     list_customer_ingestions,
     save_customer_ingestion,
+    set_processing_status,
 )
 from app.schemas.ingestion import (
     CustomerIngestionRequest,
@@ -49,6 +50,23 @@ def ingest_customer(
             validation_result=validation_result,
         )
 
+        # A freshly created record that probably duplicates an
+        # existing customer goes to duplicate_review instead of
+        # straight through; possible matches are only reported.
+        duplicates = []
+        processing_status = "validated"
+        if result["created"]:
+            stored = get_customer_ingestion(db, result["ingestion_id"])
+            if stored is not None:
+                duplicates = find_duplicates(db, stored)
+            if any(
+                d["classification"] == "probable" for d in duplicates
+            ):
+                processing_status = "duplicate_review"
+                set_processing_status(
+                    db, result["ingestion_id"], processing_status
+                )
+
         logger.info(
             "customer ingestion %s (quality=%s, warnings=%d)",
             "created" if result["created"] else "already_exists",
@@ -66,7 +84,9 @@ def ingest_customer(
             "ingestion_id": result["ingestion_id"],
             "source_system": request.source_system,
             "quality_status": validation_result["quality_status"],
+            "processing_status": processing_status,
             "warnings": validation_result["warnings"],
+            "duplicates": duplicates,
         }
 
     except SQLAlchemyError:
