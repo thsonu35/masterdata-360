@@ -120,3 +120,43 @@ def classify(score: int) -> str | None:
     if score >= POSSIBLE_THRESHOLD:
         return "possible"
     return None
+
+
+def find_duplicates(db, record) -> list[dict]:
+    """Score every candidate duplicate of ``record``, best first.
+
+    ``record`` is a stored ingestion (anything with ``id`` and
+    ``raw_payload``). Returns one dict per candidate that reaches at
+    least the *possible* threshold, with the score, classification
+    and the fields that matched, so callers can explain the flag.
+    """
+    # Imported here to keep the pure normalisation helpers above
+    # importable without the database layer.
+    from app.repositories.ingestion import find_duplicate_candidates
+
+    keys = extract_match_keys(record.raw_payload)
+    if not any(keys.values()):
+        return []
+
+    results = []
+    for candidate in find_duplicate_candidates(
+        db, keys, exclude_id=record.id
+    ):
+        score, matched = score_match(
+            keys, extract_match_keys(candidate.raw_payload)
+        )
+        classification = classify(score)
+        if classification is None:
+            continue
+        results.append(
+            {
+                "ingestion_id": candidate.id,
+                "source_system": candidate.source_system,
+                "source_record_id": candidate.source_record_id,
+                "score": score,
+                "classification": classification,
+                "matched_fields": matched,
+            }
+        )
+    results.sort(key=lambda item: (-item["score"], item["ingestion_id"]))
+    return results

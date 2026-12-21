@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -128,3 +128,57 @@ def get_ingestion_stats(db: Session) -> dict:
         "by_processing_status": counts_by(CustomerIngestion.processing_status),
         "by_source_system": counts_by(CustomerIngestion.source_system),
     }
+
+
+def find_duplicate_candidates(
+    db: Session,
+    match_keys: dict[str, str | None],
+    exclude_id: int | None = None,
+    limit: int = 50,
+) -> list[CustomerIngestion]:
+    """Fetch records sharing at least one normalised identity key.
+
+    Identity fields live inside the JSONB raw payload, so the query
+    extracts ``raw_payload -> 'customer' ->> field`` and compares in
+    normalised form: email lower-cased, GSTIN upper-cased, and phone
+    reduced to digits with an Indian country/trunk prefix stripped --
+    mirroring ``app.services.duplicates.normalize_*``. This is a
+    coarse candidate filter; exact scoring happens in Python so the
+    rules live in one place.
+    """
+    customer = CustomerIngestion.raw_payload["customer"]
+
+    conditions = []
+    if match_keys.get("email"):
+        conditions.append(
+            func.lower(func.trim(customer["email"].astext))
+            == match_keys["email"]
+        )
+    if match_keys.get("gst_number"):
+        conditions.append(
+            func.upper(func.trim(customer["gst_number"].astext))
+            == match_keys["gst_number"]
+        )
+    if match_keys.get("phone"):
+        digits = func.regexp_replace(
+            customer["phone"].astext, r"\D", "", "g"
+        )
+        # Strip a leading 91 (12 digits) or 0 (11 digits) so stored
+        # numbers compare equal to the normalised 10-digit mobile.
+        normalised = func.regexp_replace(
+            digits, r"^(91|0)([6-9][0-9]{9})$", r"\2"
+        )
+        conditions.append(normalised == match_keys["phone"])
+
+    if not conditions:
+        return []
+
+    statement = (
+        select(CustomerIngestion)
+        .where(or_(*conditions))
+        .order_by(CustomerIngestion.id.desc())
+        .limit(limit)
+    )
+    if exclude_id is not None:
+        statement = statement.where(CustomerIngestion.id != exclude_id)
+    return list(db.execute(statement).scalars())
