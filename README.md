@@ -24,6 +24,10 @@ upstream system are safe and idempotent.
 - **Filtered reads** — list ingestions newest-first with pagination and
   optional `source_system`, `quality_status` and `processing_status`
   filters, or fetch a single record by ID.
+- **Duplicate detection** — new records are matched against existing
+  customers on normalised email, phone and GSTIN; probable duplicates
+  are flagged `duplicate_review` instead of flowing straight through.
+  See [docs/duplicates.md](docs/duplicates.md).
 - **Ingestion stats** — aggregate counts by quality status, processing
   status and source system for a quick data-quality overview.
 - **Structured logging** — JSON logs with a per-request `request_id`,
@@ -222,6 +226,20 @@ processing status and source system:
   "by_source_system": {"crm": 4, "erp": 1}
 }
 ```
+
+### Duplicate check
+
+```http
+GET /api/v1/ingestion/customers/{ingestion_id}/duplicates
+```
+
+Returns other records that look like the same customer, scored by
+matched email (30), phone (30) and GSTIN (50): 50+ is a *probable*
+duplicate, 30–49 a *possible* one. The same check runs automatically
+at ingestion — a probable match sets the new record's
+`processing_status` to `duplicate_review` and lists the matches in
+the response. Nothing is merged automatically; see
+[docs/duplicates.md](docs/duplicates.md).
 
 ### Health check
 
