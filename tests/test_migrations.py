@@ -69,3 +69,32 @@ def test_offline_downgrade_sql_drops_staging_schema(
         "ix_customer_ingestion_processing_status",
     ):
         assert f"DROP INDEX mdm_staging.{index}" in sql
+
+
+def test_head_is_review_columns_revision(alembic_config):
+    script = ScriptDirectory.from_config(alembic_config)
+    assert script.get_heads() == ["0002"]
+    revision = script.get_revision("0002")
+    assert revision.down_revision == "0001"
+
+
+def test_offline_upgrade_sql_adds_review_columns(
+    alembic_config, capsys
+):
+    command.upgrade(alembic_config, "0001:0002", sql=True)
+    sql = capsys.readouterr().out
+
+    assert "ALTER TABLE mdm_staging.customer_ingestion" in sql
+    assert "ADD COLUMN reviewed_by VARCHAR(100)" in sql
+    assert "ADD COLUMN review_note VARCHAR(1000)" in sql
+    assert "ADD COLUMN reviewed_at TIMESTAMP WITH TIME ZONE" in sql
+
+
+def test_offline_downgrade_sql_drops_review_columns(
+    alembic_config, capsys
+):
+    command.downgrade(alembic_config, "0002:0001", sql=True)
+    sql = capsys.readouterr().out
+
+    for column in ("reviewed_by", "review_note", "reviewed_at"):
+        assert f"DROP COLUMN {column}" in sql
