@@ -96,6 +96,20 @@ class CustomerIngestion(Base):
         nullable=True,
     )
 
+    # Steward review audit trail (migration 0002): who took the last
+    # approval action, when, and the note/reason they gave. Null
+    # until a steward submits, approves or rejects the record.
+    reviewed_by: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )
+    review_note: Mapped[str | None] = mapped_column(
+        String(1000), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

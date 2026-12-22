@@ -1,10 +1,10 @@
-"""Parity between the baseline migration, the SQLAlchemy model and
-db/init.sql.
+"""Parity between the migrations, the SQLAlchemy model and db/init.sql.
 
-The staging table can be created three ways (Alembic upgrade,
-docker-compose init.sql, or the ORM metadata). If they drift apart,
-autogenerate produces phantom migrations and fresh installs differ
-from migrated ones, so this test pins them together.
+db/init.sql creates the baseline (0001) table; later revisions add
+columns on top, and the ORM metadata describes the final shape. If
+they drift apart, autogenerate produces phantom migrations and fresh
+installs differ from migrated ones, so this test pins baseline +
+later revisions == model, and init.sql == baseline.
 """
 
 import importlib.util
@@ -22,6 +22,14 @@ BASELINE = (
     / "versions"
     / "0001_create_mdm_staging_customer_ingestion.py"
 )
+REVIEW_COLUMNS_REVISION = (
+    REPO_ROOT
+    / "migrations"
+    / "versions"
+    / "0002_add_review_columns_to_customer_ingestion.py"
+)
+# Columns added after the baseline; db/init.sql does not create them.
+POST_BASELINE_COLUMNS = {"reviewed_by", "review_note", "reviewed_at"}
 
 
 class _RecordingOp:
@@ -31,6 +39,8 @@ class _RecordingOp:
         self.executed = []
         self.tables = {}
         self.indexes = {}
+        self.added_columns = {}
+        self.dropped_columns = []
 
     def execute(self, statement):
         self.executed.append(str(statement))
@@ -41,11 +51,22 @@ class _RecordingOp:
     def create_index(self, name, table_name, columns, schema=None):
         self.indexes[name] = (schema, table_name, list(columns))
 
+    def add_column(self, table_name, column, schema=None):
+        self.added_columns[column.name] = (schema, table_name, column)
 
-def _run_baseline_upgrade() -> _RecordingOp:
-    spec = importlib.util.spec_from_file_location("baseline", BASELINE)
+    def drop_column(self, table_name, column_name, schema=None):
+        self.dropped_columns.append((schema, table_name, column_name))
+
+
+def _load_revision(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def _run_baseline_upgrade() -> _RecordingOp:
+    module = _load_revision(BASELINE)
     recorder = _RecordingOp()
     module.op = recorder
     module.upgrade()
@@ -65,8 +86,11 @@ def test_baseline_migration_matches_model_metadata():
     migration_columns = {
         item.name: item for item in items if hasattr(item, "nullable")
     }
-    assert set(migration_columns) == set(table.columns.keys())
-    for name, column in table.columns.items():
+    assert set(migration_columns) == (
+        set(table.columns.keys()) - POST_BASELINE_COLUMNS
+    )
+    for name in migration_columns:
+        column = table.columns[name]
         migrated = migration_columns[name]
         assert migrated.nullable == column.nullable, name
         assert type(migrated.type) is type(column.type), name
@@ -103,9 +127,35 @@ def test_init_sql_declares_same_table_and_indexes():
         init_sql
     )
     for column in table.columns:
-        assert column.name in init_sql
+        if column.name not in POST_BASELINE_COLUMNS:
+            assert column.name in init_sql
     for index in table.indexes:
         assert index.name in init_sql
     for constraint in table.constraints:
         if isinstance(constraint, (CheckConstraint, UniqueConstraint)):
             assert constraint.name in init_sql
+
+
+def test_review_columns_revision_matches_model_metadata():
+    module = _load_revision(REVIEW_COLUMNS_REVISION)
+    assert module.down_revision == "0001"
+    recorder = _RecordingOp()
+    module.op = recorder
+    module.upgrade()
+
+    table = Base.metadata.tables["mdm_staging.customer_ingestion"]
+    assert set(recorder.added_columns) == POST_BASELINE_COLUMNS
+    for name, (schema, table_name, migrated) in (
+        recorder.added_columns.items()
+    ):
+        assert (schema, table_name) == ("mdm_staging", "customer_ingestion")
+        column = table.columns[name]
+        assert migrated.nullable == column.nullable, name
+        assert type(migrated.type) is type(column.type), name
+        if hasattr(column.type, "length"):
+            assert migrated.type.length == column.type.length, name
+
+    module.downgrade()
+    assert {name for _, _, name in recorder.dropped_columns} == (
+        POST_BASELINE_COLUMNS
+    )
