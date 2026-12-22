@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -198,3 +200,55 @@ def set_processing_status(
     except Exception:
         db.rollback()
         raise
+
+
+def apply_approval_transition(
+    db: Session,
+    ingestion_id: int,
+    *,
+    allowed_from,
+    target_status: str,
+    reviewed_by: str,
+    review_note: str | None,
+) -> CustomerIngestion | None:
+    """Move a record to ``target_status`` if it is still reviewable.
+
+    The current-status check lives in the UPDATE's WHERE clause, so
+    two stewards acting at once cannot both win: the loser's update
+    matches no row and this returns None instead of overwriting the
+    winner's decision. The review audit fields are written in the
+    same statement, and ``processed_at`` is stamped on a final
+    approve/reject decision (cleared again on resubmit).
+    """
+    now = datetime.now(timezone.utc)
+    values = {
+        "processing_status": target_status,
+        "reviewed_by": reviewed_by,
+        "review_note": review_note,
+        "reviewed_at": now,
+        "processed_at": (
+            now if target_status in ("approved", "rejected") else None
+        ),
+    }
+    try:
+        updated_id = db.execute(
+            update(CustomerIngestion)
+            .where(
+                CustomerIngestion.id == ingestion_id,
+                CustomerIngestion.processing_status.in_(
+                    sorted(allowed_from)
+                ),
+            )
+            .values(**values)
+            .returning(CustomerIngestion.id)
+        ).scalar_one_or_none()
+        if updated_id is None:
+            db.rollback()
+            return None
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    # expire_on_commit may leave the identity map stale; re-read.
+    db.expire_all()
+    return get_customer_ingestion(db, ingestion_id)
