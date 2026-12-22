@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_db, get_write_db
 from app.repositories.ingestion import (
+    apply_approval_transition,
     get_customer_ingestion,
     get_ingestion_stats,
     list_customer_ingestions,
@@ -14,12 +15,20 @@ from app.repositories.ingestion import (
     set_processing_status,
 )
 from app.schemas.ingestion import (
+    ApprovalActionRequest,
+    ApprovalResponse,
     CustomerIngestionRequest,
     CustomerIngestionDetail,
     CustomerIngestionListResponse,
     CustomerIngestionResponse,
     DuplicateCheckResponse,
     IngestionStatsResponse,
+    RejectRequest,
+)
+from app.services.approval import (
+    ALLOWED_FROM,
+    InvalidTransitionError,
+    validate_transition,
 )
 from app.services.duplicates import find_duplicates
 from app.services.ingestion import validate_customer_data
@@ -189,3 +198,113 @@ def check_duplicates(
         "ingestion_id": ingestion_id,
         "duplicates": find_duplicates(db, ingestion),
     }
+
+
+def _approval_action(
+    ingestion_id: int,
+    action: str,
+    request: ApprovalActionRequest,
+    db: Session,
+) -> dict:
+    """Shared submit/approve/reject flow.
+
+    404 when the record does not exist, 409 when its current status
+    does not allow the action (including losing a race against
+    another steward between the read and the guarded update).
+    """
+    ingestion = get_customer_ingestion(db, ingestion_id)
+    if ingestion is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer ingestion not found",
+        )
+    previous_status = ingestion.processing_status
+    try:
+        target_status = validate_transition(action, previous_status)
+    except InvalidTransitionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    try:
+        updated = apply_approval_transition(
+            db,
+            ingestion_id,
+            allowed_from=ALLOWED_FROM[action],
+            target_status=target_status,
+            reviewed_by=request.reviewed_by,
+            review_note=request.note,
+        )
+    except SQLAlchemyError:
+        logger.exception(
+            "database operation failed during %s", action,
+            extra={"ingestion_id": ingestion_id},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database operation failed",
+        )
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"cannot {action} a record in status "
+                f"'{previous_status}'; it changed concurrently"
+            ),
+        )
+    logger.info(
+        "ingestion %s: %s -> %s by %s",
+        action,
+        previous_status,
+        target_status,
+        request.reviewed_by,
+        extra={"ingestion_id": ingestion_id},
+    )
+    return {
+        "ingestion_id": ingestion_id,
+        "action": action,
+        "previous_status": previous_status,
+        "processing_status": updated.processing_status,
+        "reviewed_by": updated.reviewed_by,
+        "review_note": updated.review_note,
+        "reviewed_at": updated.reviewed_at,
+    }
+
+
+@router.post(
+    "/customers/{ingestion_id}/submit-approval",
+    response_model=ApprovalResponse,
+)
+def submit_for_approval(
+    ingestion_id: int,
+    request: ApprovalActionRequest,
+    db: Session = Depends(get_write_db),
+):
+    """Send a validated / duplicate-review / rejected record to a steward."""
+    return _approval_action(ingestion_id, "submit", request, db)
+
+
+@router.post(
+    "/customers/{ingestion_id}/approve",
+    response_model=ApprovalResponse,
+)
+def approve_ingestion(
+    ingestion_id: int,
+    request: ApprovalActionRequest,
+    db: Session = Depends(get_write_db),
+):
+    """Approve a record for promotion to the golden record."""
+    return _approval_action(ingestion_id, "approve", request, db)
+
+
+@router.post(
+    "/customers/{ingestion_id}/reject",
+    response_model=ApprovalResponse,
+)
+def reject_ingestion(
+    ingestion_id: int,
+    request: RejectRequest,
+    db: Session = Depends(get_write_db),
+):
+    """Reject a record; ``note`` (the reason) is required."""
+    return _approval_action(ingestion_id, "reject", request, db)

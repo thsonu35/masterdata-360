@@ -65,6 +65,9 @@ class CustomerIngestionDetail(BaseModel):
     validation_warnings: list[ValidationWarning] = Field(default_factory=list)
     received_at: datetime
     processed_at: datetime | None = None
+    reviewed_by: str | None = None
+    review_note: str | None = None
+    reviewed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -91,3 +94,36 @@ class DuplicateCheckResponse(BaseModel):
 
     ingestion_id: int
     duplicates: list[DuplicateMatch] = Field(default_factory=list)
+
+
+class ApprovalActionRequest(BaseModel):
+    """A steward action on a staged record.
+
+    ``reviewed_by`` is required so every decision is attributable;
+    it is a plain name/identifier until per-user authentication
+    lands. ``note`` is optional for submit/approve -- rejection uses
+    its own schema below because a reason is mandatory there.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reviewed_by: str = Field(min_length=2, max_length=100)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class RejectRequest(ApprovalActionRequest):
+    """Rejection must say why, so the source system can fix the data."""
+
+    note: str = Field(min_length=3, max_length=1000)
+
+
+class ApprovalResponse(BaseModel):
+    """Result of a submit / approve / reject action."""
+
+    ingestion_id: int
+    action: Literal["submit", "approve", "reject"]
+    previous_status: str
+    processing_status: str
+    reviewed_by: str
+    review_note: str | None = None
+    reviewed_at: datetime | None = None
