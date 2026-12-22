@@ -28,6 +28,9 @@ upstream system are safe and idempotent.
   customers on normalised email, phone and GSTIN; probable duplicates
   are flagged `duplicate_review` instead of flowing straight through.
   See [docs/duplicates.md](docs/duplicates.md).
+- **Approval workflow** — stewards submit, approve or reject staged
+  records through a guarded state machine; every decision records who
+  acted, when, and why. See [docs/approval.md](docs/approval.md).
 - **Ingestion stats** — aggregate counts by quality status, processing
   status and source system for a quick data-quality overview.
 - **Structured logging** — JSON logs with a per-request `request_id`,
@@ -142,8 +145,8 @@ alembic upgrade head
 ```
 
 If the table already exists because `db/init.sql` created it (for
-example a docker-compose database), run `alembic stamp head` once
-instead. See [docs/migrations.md](docs/migrations.md) for details.
+example a docker-compose database), run `alembic stamp 0001` once and then
+`alembic upgrade head`. See [docs/migrations.md](docs/migrations.md) for details.
 
 #### 3. Run the API
 
@@ -241,6 +244,20 @@ at ingestion — a probable match sets the new record's
 the response. Nothing is merged automatically; see
 [docs/duplicates.md](docs/duplicates.md).
 
+### Approval workflow
+
+```http
+POST /api/v1/ingestion/customers/{ingestion_id}/submit-approval
+POST /api/v1/ingestion/customers/{ingestion_id}/approve
+POST /api/v1/ingestion/customers/{ingestion_id}/reject
+```
+
+Each action takes `{"reviewed_by": "...", "note": "..."}` (`note` is
+required when rejecting) and returns the previous and new
+`processing_status`. Invalid transitions — for example approving an
+already `approved` record — return `409`. See
+[docs/approval.md](docs/approval.md) for the full state machine.
+
 ### Health check
 
 ```http
@@ -258,6 +275,7 @@ pytest
 ```
 
 The test suite covers validation rules, the read/filter/stats endpoints,
+the approval state machine and its endpoints,
 structured logging, request-id propagation, error handling and the
 Docker assets (Dockerfile, compose file and schema-init script) and
 the Alembic migrations (revision graph, offline upgrade/downgrade SQL
@@ -266,7 +284,5 @@ and parity between the baseline migration, the model and
 
 ## Roadmap
 
-- Duplicate detection and review workflow for near-matching customers
-- Approval flow (`pending_approval` → `approved` / `rejected`) before
-  promotion from staging to the golden record
 - Authentication and per-source-system API keys
+- Golden-record promotion for approved records

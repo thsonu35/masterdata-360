@@ -45,18 +45,19 @@ until the database is *stamped* — recorded as already being at a
 revision without running it:
 
 ```bash
-# One-time, for a database whose table came from db/init.sql:
-alembic stamp head
-
-# From then on, normal upgrades apply only newer revisions:
+# One-time, for a database whose table came from db/init.sql.
+# init.sql creates the baseline table, so stamp 0001 -- NOT head --
+# then apply every later revision (0002 adds the review columns):
+alembic stamp 0001
 alembic upgrade head
 ```
 
 Do **not** run `alembic upgrade head` against an unstamped
 init.sql database: the baseline would try to create a table that
-already exists and fail. Stamping is safe because the baseline
-migration, the SQLAlchemy model and `db/init.sql` are kept identical
-by `tests/test_migration_metadata_parity.py`.
+already exists and fail. Stamping `0001` is safe because the baseline
+migration and `db/init.sql` are kept identical, and baseline + later
+revisions are kept identical to the SQLAlchemy model, by
+`tests/test_migration_metadata_parity.py`.
 
 For a brand-new database with no table yet, skip the stamp and just
 run `alembic upgrade head`.
