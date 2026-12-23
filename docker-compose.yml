@@ -35,6 +35,10 @@ services:
       APP_ENV: development
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_JSON: ${LOG_JSON:-true}
+      # Per-source-system API keys ("crm:key,erp:key"). Empty keeps
+      # local development unauthenticated; set real keys in .env
+      # before exposing the API beyond your machine.
+      API_KEYS: ${API_KEYS:-}
       DATABASE_HOST: db
       DATABASE_PORT: "5432"
       DATABASE_NAME: ${POSTGRES_DB:-masterdata360}

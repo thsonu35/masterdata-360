@@ -39,6 +39,9 @@ def test_compose_wires_api_to_healthy_database():
 
     assert api["depends_on"]["db"]["condition"] == "service_healthy"
     assert api["environment"]["DATABASE_HOST"] == "db"
+    # API keys pass through from .env so the stack can run with
+    # authentication enabled without editing the compose file.
+    assert "API_KEYS" in api["environment"]
     assert "pg_isready" in str(db["healthcheck"]["test"])
 
 
