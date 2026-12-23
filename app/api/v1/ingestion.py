@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
 from app.repositories.ingestion import (
     apply_approval_transition,
@@ -38,6 +39,10 @@ logger = logging.getLogger("app.ingestion")
 router = APIRouter(
     prefix="/ingestion",
     tags=["Customer Ingestion"],
+    # Every ingestion endpoint needs a valid per-source-system API
+    # key when keys are configured (see app/core/security.py).
+    # Root and /health stay public so orchestrators can probe them.
+    dependencies=[Depends(require_api_key)],
 )
 
 
@@ -49,7 +54,10 @@ router = APIRouter(
 def ingest_customer(
     request: CustomerIngestionRequest,
     db: Session = Depends(get_write_db),
+    authenticated_source: str | None = Depends(require_api_key),
 ):
+    # A key may only write records for its own source system.
+    require_source_match(authenticated_source, request.source_system)
     try:
         validation_result = validate_customer_data(request)
 
