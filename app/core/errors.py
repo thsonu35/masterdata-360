@@ -18,9 +18,12 @@ from app.core.logging import request_id_var
 logger = logging.getLogger("app.errors")
 
 
-def _error_response(status_code: int, code: str, detail) -> JSONResponse:
+def _error_response(
+    status_code: int, code: str, detail, headers: dict | None = None
+) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
+        headers=headers,
         content={
             "detail": detail,
             "error": {
@@ -49,7 +52,12 @@ async def http_exception_handler(
             request.url.path,
             exc.detail,
         )
-    return _error_response(exc.status_code, code, exc.detail)
+    # Preserve headers set on the exception (e.g. WWW-Authenticate
+    # on a 401) -- dropping them would break clients that key off
+    # them to know how to authenticate.
+    return _error_response(
+        exc.status_code, code, exc.detail, headers=exc.headers
+    )
 
 
 async def validation_exception_handler(
