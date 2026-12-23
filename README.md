@@ -31,6 +31,10 @@ upstream system are safe and idempotent.
 - **Approval workflow** — stewards submit, approve or reject staged
   records through a guarded state machine; every decision records who
   acted, when, and why. See [docs/approval.md](docs/approval.md).
+- **API-key authentication** — one key per source system, sent as
+  `X-API-Key`; a key can only write records for its own system, and
+  production refuses to start without keys. See
+  [docs/security.md](docs/security.md).
 - **Ingestion stats** — aggregate counts by quality status, processing
   status and source system for a quick data-quality overview.
 - **Structured logging** — JSON logs with a per-request `request_id`,
@@ -135,6 +139,7 @@ cp .env.example .env
 | `DATABASE_USER`     | Database user                            |
 | `DATABASE_PASSWORD` | Database password                        |
 | `DATABASE_SSLMODE`  | SSL mode, e.g. `require` or `prefer`     |
+| `API_KEYS`          | `source_system:key` pairs, comma-separated (see [docs/security.md](docs/security.md)) |
 
 The staging table is expected at `mdm_staging.customer_ingestion` with a
 unique constraint named `uq_customer_source_record` on
@@ -258,6 +263,23 @@ required when rejecting) and returns the previous and new
 already `approved` record — return `409`. See
 [docs/approval.md](docs/approval.md) for the full state machine.
 
+### Authentication
+
+When `API_KEYS` is configured, every ingestion endpoint requires
+the caller's per-source-system key in the `X-API-Key` header:
+
+```http
+POST /api/v1/ingestion/customers
+X-API-Key: <key issued to the payload's source_system>
+```
+
+Missing or unknown keys return `401`; a valid key writing for a
+different `source_system` returns `403`. Without `API_KEYS`,
+authentication is disabled for local development only — production
+(`APP_ENV=production`) refuses to start without keys. See
+[docs/security.md](docs/security.md) for key generation, rotation
+and handling.
+
 ### Health check
 
 ```http
@@ -275,7 +297,8 @@ pytest
 ```
 
 The test suite covers validation rules, the read/filter/stats endpoints,
-the approval state machine and its endpoints,
+API-key authentication (parsing, 401/403 enforcement, source-system
+binding), the approval state machine and its endpoints,
 structured logging, request-id propagation, error handling and the
 Docker assets (Dockerfile, compose file and schema-init script) and
 the Alembic migrations (revision graph, offline upgrade/downgrade SQL
@@ -284,5 +307,5 @@ and parity between the baseline migration, the model and
 
 ## Roadmap
 
-- Authentication and per-source-system API keys
+- Per-user steward accounts and read-scoping per source system
 - Golden-record promotion for approved records
