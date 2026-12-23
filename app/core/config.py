@@ -1,4 +1,5 @@
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,12 +14,33 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     LOG_JSON: bool = True
 
+    # Per-source-system API keys, as comma-separated
+    # "source_system:key" pairs, e.g. "crm:<key>,erp:<key>".
+    # Clients send their key in the X-API-Key header. Empty means
+    # authentication is disabled, which is only acceptable for
+    # local development: production refuses to start without keys
+    # (see the validator below). Keys belong in the environment or
+    # a secret manager, never in source control. See
+    # docs/security.md.
+    API_KEYS: str = ""
+
     DATABASE_HOST: str
     DATABASE_PORT: int = 5432
     DATABASE_NAME: str
     DATABASE_USER: str
     DATABASE_PASSWORD: str
     DATABASE_SSLMODE: str = "require"
+
+    @model_validator(mode="after")
+    def _require_api_keys_in_production(self):
+        # Fail closed: a production deployment must never come up
+        # with the ingestion API open to anyone who can reach it.
+        if self.APP_ENV.strip().lower() in {"production", "prod"} \
+                and not self.API_KEYS.strip():
+            raise ValueError(
+                "API_KEYS must be set when APP_ENV is production"
+            )
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",
