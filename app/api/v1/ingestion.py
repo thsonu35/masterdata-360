@@ -41,7 +41,8 @@ router = APIRouter(
     tags=["Customer Ingestion"],
     # Every ingestion endpoint needs a valid per-source-system API
     # key when keys are configured (see app/core/security.py).
-    # Root and /health stay public so orchestrators can probe them.
+    # Root, /health, /ready and /metrics stay public so
+    # orchestrators and Prometheus can probe them.
     dependencies=[Depends(require_api_key)],
 )
 

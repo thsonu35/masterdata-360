@@ -2,7 +2,7 @@
 #
 #   docker compose up --build
 #   API docs:  http://127.0.0.1:8000/docs
-#   Health:    http://127.0.0.1:8000/health
+#   Readiness: http://127.0.0.1:8000/ready
 #
 # Override the database credentials with a .env file next to this file
 # (POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD). The defaults below
@@ -51,8 +51,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # /health probes the database too, so this also catches a lost
-    # database connection, not just a dead API process.
+    # /ready probes the database too, so this also catches a lost
+    # database connection, not just a dead API process. (/health is
+    # liveness only; see docs/observability.md.)
     healthcheck:
       test:
         - CMD
@@ -60,7 +61,7 @@ services:
         - -c
         - >-
           import urllib.request;
-          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)
+          urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)
       interval: 30s
       timeout: 5s
       start_period: 10s

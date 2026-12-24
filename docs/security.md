@@ -4,8 +4,9 @@ Every `/api/v1/ingestion/...` endpoint requires an API key when
 keys are configured. Each source system gets its **own** key, so a
 leaked key can be rotated or revoked for one system without
 disturbing the others, and writes are attributable to the system
-that made them. The root (`/`) and `/health` endpoints stay public
-so load balancers and container healthchecks can probe them.
+that made them. The root (`/`), `/health`, `/ready` and `/metrics` endpoints stay
+public so load balancers, container healthchecks and Prometheus
+can probe them; see [observability.md](observability.md).
 
 ## Configuring keys
 

@@ -43,7 +43,10 @@ upstream system are safe and idempotent.
   PostgreSQL together and creates the staging schema automatically.
 - **Database migrations** — Alembic revisions manage the staging
   schema; see [docs/migrations.md](docs/migrations.md).
-- **Health endpoint** — verifies database connectivity with a live query.
+- **Health, readiness and metrics** — dependency-free liveness at
+  `/health`, database readiness at `/ready` (503 when down) and
+  Prometheus metrics at `/metrics`; see
+  [docs/observability.md](docs/observability.md).
 
 ## Tech stack
 
@@ -89,7 +92,7 @@ credentials; override them with `POSTGRES_DB`, `POSTGRES_USER` and
 
 Both services restart automatically (`unless-stopped`) and carry
 healthchecks: PostgreSQL is probed with `pg_isready`, and the API's
-`/health` endpoint also queries the database, so an unhealthy API
+`/ready` endpoint also queries the database, so an unhealthy API
 container usually means the database connection is the problem.
 
 Day-to-day commands:
@@ -109,8 +112,8 @@ Two things worth knowing:
   deletes all local data).
 - Changing `POSTGRES_PASSWORD` in `.env` after the first start does
   not change the password inside the existing volume; the API and
-  database would then disagree and `/health` would report
-  `disconnected`. Reset the volume or update the role password in
+  database would then disagree and `/ready` would report the
+  database as `down` (HTTP 503). Reset the volume or update the role password in
   PostgreSQL to match.
 
 ### Option B: Run locally
@@ -280,14 +283,16 @@ authentication is disabled for local development only — production
 [docs/security.md](docs/security.md) for key generation, rotation
 and handling.
 
-### Health check
+### Health, readiness and metrics
 
 ```http
-GET /health
+GET /health   # liveness: process up, no dependency checks
+GET /ready    # readiness: 200 when the database answers, else 503
+GET /metrics  # Prometheus counters/durations per route
 ```
 
-Returns `{"status": "healthy", "database": "connected"}` when the database
-answers a `SELECT 1` probe.
+See [docs/observability.md](docs/observability.md) for the response
+shapes, metric catalogue and scrape configuration.
 
 ## Running tests
 
@@ -299,7 +304,8 @@ pytest
 The test suite covers validation rules, the read/filter/stats endpoints,
 API-key authentication (parsing, 401/403 enforcement, source-system
 binding), the approval state machine and its endpoints,
-structured logging, request-id propagation, error handling and the
+structured logging, request-id propagation, error handling,
+liveness/readiness probes, Prometheus metrics and the
 Docker assets (Dockerfile, compose file and schema-init script) and
 the Alembic migrations (revision graph, offline upgrade/downgrade SQL
 and parity between the baseline migration, the model and

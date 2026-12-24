@@ -20,7 +20,7 @@ def test_dockerfile_runs_as_non_root_with_healthcheck():
     dockerfile = (ROOT / "Dockerfile").read_text()
     assert "USER appuser" in dockerfile
     assert "HEALTHCHECK" in dockerfile
-    assert "/health" in dockerfile
+    assert "/ready" in dockerfile
     # Dependencies are installed before the source is copied so code
     # changes reuse the dependency layer.
     assert dockerfile.index("requirements.txt") < dockerfile.index("COPY app")
@@ -51,7 +51,7 @@ def test_compose_healthchecks_and_restart_policies():
         assert service["restart"] == "unless-stopped"
 
     api_health = services["api"]["healthcheck"]
-    assert "/health" in str(api_health["test"])
+    assert "/ready" in str(api_health["test"])
     assert api_health["retries"] >= 3
 
 
