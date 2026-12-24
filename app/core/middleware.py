@@ -1,4 +1,4 @@
-"""HTTP middleware: request IDs and access logging."""
+"""HTTP middleware: request IDs, access logging and metrics."""
 
 import logging
 import time
@@ -9,10 +9,21 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app.core.logging import request_id_var
+from app.core.metrics import registry
 
 logger = logging.getLogger("app.access")
 
 REQUEST_ID_HEADER = "X-Request-ID"
+
+
+def _route_template(request: Request) -> str:
+    """Route template for metric labels, never the concrete URL.
+
+    Labelling by concrete path would create a new time series per
+    record ID; unmatched URLs (404 scans) share one label.
+    """
+    route = request.scope.get("route")
+    return getattr(route, "path", None) or "unmatched"
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
@@ -30,9 +41,21 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         )
         token = request_id_var.set(request_id)
         started = time.perf_counter()
+        # Scrapes of /metrics itself are not recorded, so the
+        # counters describe application traffic, not the scraper.
+        record_metrics = request.url.path != "/metrics"
+        if record_metrics:
+            registry.request_started()
         try:
             response = await call_next(request)
         except Exception:
+            if record_metrics:
+                registry.request_finished(
+                    request.method,
+                    _route_template(request),
+                    500,
+                    time.perf_counter() - started,
+                )
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
             logger.exception(
                 "request failed",
@@ -46,6 +69,13 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
             request_id_var.reset(token)
             raise
 
+        if record_metrics:
+            registry.request_finished(
+                request.method,
+                _route_template(request),
+                response.status_code,
+                time.perf_counter() - started,
+            )
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers[REQUEST_ID_HEADER] = request_id
         logger.info(

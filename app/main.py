@@ -1,12 +1,13 @@
 import logging
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.core.config import settings
 from app.core.errors import register_error_handlers
 from app.core.health import readiness
 from app.core.logging import configure_logging
+from app.core.metrics import registry as metrics_registry
 from app.core.middleware import RequestIdMiddleware
 from app.core.security import auth_enabled
 from app.database.session import engine
@@ -78,3 +79,18 @@ def readiness_check():
         content=report,
     )
 
+
+
+@app.get("/metrics")
+def metrics():
+    """Prometheus metrics for this process (see app/core/metrics.py).
+
+    Public like /health and /ready so a scraper needs no API key;
+    it exposes only aggregate counts and durations, never payloads
+    or source-system names.  Restrict it at the network layer if
+    even traffic shape is sensitive in your deployment.
+    """
+    return PlainTextResponse(
+        metrics_registry.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
