@@ -1,11 +1,11 @@
 import logging
 
 from fastapi import FastAPI
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.errors import register_error_handlers
+from app.core.health import readiness
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
 from app.core.security import auth_enabled
@@ -53,18 +53,28 @@ def root():
 
 @app.get("/health")
 def health_check():
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
+    """Liveness: the process is up and answering.
 
-        return {
-            "status": "healthy",
-            "database": "connected",
-        }
+    Deliberately dependency-free -- if this fails the orchestrator
+    restarts the container, and restarting the API cannot fix a
+    database outage.  Use /ready to decide whether to send traffic.
+    """
+    return {"status": "ok"}
 
-    except SQLAlchemyError:
-        return {
-            "status": "unhealthy",
-            "database": "disconnected",
-        }
+
+@app.get("/ready")
+def readiness_check():
+    """Readiness: dependencies (the database) can serve traffic.
+
+    Returns 503 when a dependency is down so load balancers and
+    container healthchecks act on the status code, with a
+    per-component breakdown in the body for humans.  The previous
+    /health returned 200 even when the database was unreachable,
+    which made it useless as a traffic gate.
+    """
+    ready, report = readiness(engine)
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content=report,
+    )
 
