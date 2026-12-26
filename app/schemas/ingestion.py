@@ -127,3 +127,53 @@ class ApprovalResponse(BaseModel):
     reviewed_by: str
     review_note: str | None = None
     reviewed_at: datetime | None = None
+
+
+class BulkIngestionRequest(BaseModel):
+    """A batch of customer records to ingest in one request.
+
+    ``records`` is deliberately untyped at this layer: each entry is
+    validated individually by the bulk service so one malformed
+    record is reported in its own result instead of rejecting the
+    whole batch with a single 422. Entries should have the same
+    shape as :class:`CustomerIngestionRequest`.
+    """
+
+    records: list = Field(min_length=1)
+
+
+class BulkRecordError(BaseModel):
+    """One validation problem on one record in a bulk request."""
+
+    field: str
+    message: str
+
+
+class BulkRecordResult(BaseModel):
+    """Outcome of one record, identified by its position in the batch."""
+
+    index: int
+    status: Literal["created", "already_exists", "rejected", "failed"]
+    source_system: str | None = None
+    source_record_id: str | None = None
+    ingestion_id: int | None = None
+    quality_status: str | None = None
+    processing_status: str | None = None
+    warnings: list[ValidationWarning] = Field(default_factory=list)
+    duplicates: list[DuplicateMatch] = Field(default_factory=list)
+    errors: list[BulkRecordError] = Field(default_factory=list)
+
+
+class BulkIngestionResponse(BaseModel):
+    """Per-record results plus summary counts for a bulk request.
+
+    The counts always add up: ``created + already_exists +
+    rejected + failed == total == len(results)``.
+    """
+
+    total: int
+    created: int
+    already_exists: int
+    rejected: int
+    failed: int
+    results: list[BulkRecordResult] = Field(default_factory=list)
