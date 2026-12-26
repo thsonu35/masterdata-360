@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
 from app.repositories.ingestion import (
@@ -18,6 +19,8 @@ from app.repositories.ingestion import (
 from app.schemas.ingestion import (
     ApprovalActionRequest,
     ApprovalResponse,
+    BulkIngestionRequest,
+    BulkIngestionResponse,
     CustomerIngestionRequest,
     CustomerIngestionDetail,
     CustomerIngestionListResponse,
@@ -31,6 +34,7 @@ from app.services.approval import (
     InvalidTransitionError,
     validate_transition,
 )
+from app.services.bulk import BulkTooLargeError, process_bulk_ingestion
 from app.services.duplicates import find_duplicates
 from app.services.ingestion import validate_customer_data
 
@@ -116,6 +120,39 @@ def ingest_customer(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Database operation failed",
         )
+
+@router.post(
+    "/customers/bulk",
+    response_model=BulkIngestionResponse,
+)
+def ingest_customers_bulk(
+    request: BulkIngestionRequest,
+    db: Session = Depends(get_write_db),
+    authenticated_source: str | None = Depends(require_api_key),
+):
+    """Ingest a batch of customer records with per-record results.
+
+    Not all-or-nothing: valid records are stored even when others
+    in the batch are rejected, and re-sending a batch reports
+    ``already_exists`` instead of duplicating records. The batch
+    size is capped by ``BULK_INGESTION_MAX_RECORDS``; an oversized
+    batch is refused whole with 413 before anything is written.
+    Always answers 200 for a processed batch -- inspect the summary
+    counts and per-record results. See docs/bulk-ingestion.md.
+    """
+    try:
+        return process_bulk_ingestion(
+            db,
+            request.records,
+            authenticated_source=authenticated_source,
+            max_records=settings.BULK_INGESTION_MAX_RECORDS,
+        )
+    except BulkTooLargeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=str(exc),
+        ) from exc
+
 
 @router.get(
     "/customers/{ingestion_id}",
