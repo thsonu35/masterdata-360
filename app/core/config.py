@@ -1,5 +1,5 @@
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     # a secret manager, never in source control. See
     # docs/security.md.
     API_KEYS: str = ""
+
+    # Upper bound for one bulk-ingestion request. Each record is
+    # validated, stored and duplicate-checked individually, so the
+    # cap keeps a single request's latency and transaction count
+    # predictable; larger loads should send several batches.
+    # See docs/bulk-ingestion.md.
+    BULK_INGESTION_MAX_RECORDS: int = Field(default=100, ge=1, le=1000)
 
     DATABASE_HOST: str
     DATABASE_PORT: int = 5432
