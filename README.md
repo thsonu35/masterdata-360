@@ -35,6 +35,12 @@ upstream system are safe and idempotent.
 - **Approval workflow** — stewards submit, approve or reject staged
   records through a guarded state machine; every decision records who
   acted, when, and why. See [docs/approval.md](docs/approval.md).
+- **Golden-record promotion** — approved records are promoted into a
+  single trusted record per customer (`mdm_golden` schema, migration
+  `0003`), matched on a normalised GSTIN/email/phone key and merged
+  most-recent-approved-wins with full lineage and per-field sources.
+  See [docs/golden-record.md](docs/golden-record.md) and
+  [docs/architecture.md](docs/architecture.md) for the end-to-end flow.
 - **API-key authentication** — one key per source system, sent as
   `X-API-Key`; a key can only write records for its own system, and
   production refuses to start without keys. See
@@ -45,8 +51,9 @@ upstream system are safe and idempotent.
   access logs and a consistent error envelope.
 - **Docker stack** — `docker compose up --build` runs the API and
   PostgreSQL together and creates the staging schema automatically.
-- **Database migrations** — Alembic revisions manage the staging
-  schema; see [docs/migrations.md](docs/migrations.md).
+- **Database migrations** — Alembic revisions manage the staging and
+  golden schemas (`0003` creates `mdm_golden`); see
+  [docs/migrations.md](docs/migrations.md).
 - **Health, readiness and metrics** — dependency-free liveness at
   `/health`, database readiness at `/ready` (503 when down) and
   Prometheus metrics at `/metrics`; see
@@ -286,6 +293,26 @@ required when rejecting) and returns the previous and new
 already `approved` record — return `409`. See
 [docs/approval.md](docs/approval.md) for the full state machine.
 
+### Golden-record promotion
+
+```http
+POST /api/v1/ingestion/customers/{ingestion_id}/promote
+GET /api/v1/ingestion/golden-records/{golden_record_id}
+```
+
+Promotion takes `{"promoted_by": "..."}` and merges an `approved`
+record into its golden record — created on first promotion, updated
+in place afterwards — returning the `golden_record_id`,
+`golden_key`, whether it was `created`, the `changed_fields` and the
+new `version`. Promoting a record that is not `approved` returns
+`409`; re-promoting the same record is safe and duplicates no
+lineage. The golden table lives in the `mdm_golden` schema created
+by migration `0003` (`alembic upgrade head`). See
+[docs/golden-record.md](docs/golden-record.md) for the key priority,
+survivorship rules and lineage, and
+[docs/architecture.md](docs/architecture.md) for how staging,
+validation, dedup, approval and promotion fit together.
+
 ### Authentication
 
 When `API_KEYS` is configured, every ingestion endpoint requires
@@ -339,4 +366,3 @@ and parity between the baseline migration, the model and
 ## Roadmap
 
 - Per-user steward accounts and read-scoping per source system
-- Golden-record promotion for approved records
