@@ -9,7 +9,8 @@ upstream system are safe and idempotent.
 ## Features
 
 - **Customer ingestion API** — accept customer records from any source system
-  over a single REST endpoint.
+  over a single REST endpoint, or in batches with per-record results
+  (see [docs/bulk-ingestion.md](docs/bulk-ingestion.md)).
 - **Idempotent writes** — a unique constraint on
   `(source_system, source_record_id)` means re-sending the same record
   returns the existing ingestion instead of creating a duplicate.
@@ -143,6 +144,7 @@ cp .env.example .env
 | `DATABASE_PASSWORD` | Database password                        |
 | `DATABASE_SSLMODE`  | SSL mode, e.g. `require` or `prefer`     |
 | `API_KEYS`          | `source_system:key` pairs, comma-separated (see [docs/security.md](docs/security.md)) |
+| `BULK_INGESTION_MAX_RECORDS` | Max records per bulk request, 1–1000 (default `100`) |
 
 The staging table is expected at `mdm_staging.customer_ingestion` with a
 unique constraint named `uq_customer_source_record` on
@@ -206,6 +208,21 @@ Sending the same `source_system` and `source_record_id` again returns
 `"status": "already_exists"` with the original `ingestion_id`. Records with
 missing or malformed optional fields are still accepted, with
 `"quality_status": "warning"` and a `warnings` list describing each issue.
+
+### Bulk ingestion
+
+```http
+POST /api/v1/ingestion/customers/bulk
+Content-Type: application/json
+```
+
+Send `{"records": [ ... ]}` where each entry has the single-record
+shape above. The batch is not all-or-nothing: every record is
+validated and stored independently and gets its own result
+(`created`, `already_exists`, `rejected` or `failed`) alongside
+summary counts, so re-sending a batch is safe. Batches are capped
+by `BULK_INGESTION_MAX_RECORDS` (default 100; oversized batches get
+`413`). See [docs/bulk-ingestion.md](docs/bulk-ingestion.md).
 
 ### List and filter ingestions
 
