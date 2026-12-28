@@ -4,6 +4,7 @@ from typing import Literal
 from app.core.config import settings
 from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
+from app.repositories.golden import get_golden_record
 from app.repositories.ingestion import (
     apply_approval_transition,
     get_customer_ingestion,
@@ -22,7 +23,10 @@ from app.schemas.ingestion import (
     CustomerIngestionRequest,
     CustomerIngestionResponse,
     DuplicateCheckResponse,
+    GoldenRecordResponse,
     IngestionStatsResponse,
+    PromoteRequest,
+    PromotionResponse,
     RejectRequest,
 )
 from app.services.approval import (
@@ -32,7 +36,9 @@ from app.services.approval import (
 )
 from app.services.bulk import BulkTooLargeError, process_bulk_ingestion
 from app.services.duplicates import find_duplicates
+from app.services.golden import PromotionNotAllowedError
 from app.services.ingestion import validate_customer_data
+from app.services.promotion import promote_ingestion
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -352,3 +358,82 @@ def reject_ingestion(
 ):
     """Reject a record; ``note`` (the reason) is required."""
     return _approval_action(ingestion_id, "reject", request, db)
+
+
+@router.post(
+    "/customers/{ingestion_id}/promote",
+    response_model=PromotionResponse,
+)
+def promote_customer(
+    ingestion_id: int,
+    request: PromoteRequest,
+    db: Session = Depends(get_write_db),
+):
+    """Promote an approved record into its golden record.
+
+    Creates the golden record on first promotion and merges into
+    the existing one afterwards (most recent approved value wins,
+    empty values never overwrite). Only ``approved`` records can be
+    promoted -- anything else is a 409 naming the current status.
+    Re-promoting the same record is safe: it changes no fields and
+    does not duplicate lineage. See docs/golden-record.md.
+    """
+    ingestion = get_customer_ingestion(db, ingestion_id)
+    if ingestion is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer ingestion not found",
+        )
+    try:
+        result = promote_ingestion(db, ingestion, promoted_by=request.promoted_by)
+    except PromotionNotAllowedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except SQLAlchemyError:
+        logger.exception(
+            "database operation failed during promotion",
+            extra={"ingestion_id": ingestion_id},
+        )
+        # DB error already logged above; keep the client detail generic.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database operation failed",
+        ) from None
+    record = result["golden_record"]
+    logger.info(
+        "ingestion %s promoted to golden record %s (%s, changed=%s) by %s",
+        ingestion_id,
+        record.id,
+        "created" if result["created"] else "merged",
+        ",".join(result["changed_fields"]) or "none",
+        request.promoted_by,
+        extra={"ingestion_id": ingestion_id},
+    )
+    return {
+        "ingestion_id": ingestion_id,
+        "golden_record_id": record.id,
+        "golden_key": result["golden_key"],
+        "created": result["created"],
+        "changed_fields": result["changed_fields"],
+        "version": record.version,
+    }
+
+
+@router.get(
+    "/golden-records/{golden_record_id}",
+    response_model=GoldenRecordResponse,
+)
+def get_golden(
+    golden_record_id: int,
+    db: Session = Depends(get_db),
+):
+    """Fetch one golden record, including lineage and field sources."""
+    record = get_golden_record(db, golden_record_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Golden record not found",
+        )
+    return record
