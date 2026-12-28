@@ -22,6 +22,7 @@ from app.database.base import Base
 
 # Importing the models registers every table on Base.metadata, which
 # is what autogenerate diffs against the live database.
+import app.models.golden  # noqa: F401
 import app.models.ingestion  # noqa: F401
 
 config = context.config

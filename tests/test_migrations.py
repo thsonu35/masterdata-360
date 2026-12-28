@@ -67,11 +67,11 @@ def test_offline_downgrade_sql_drops_staging_schema(alembic_config, capsys):
         assert f"DROP INDEX mdm_staging.{index}" in sql
 
 
-def test_head_is_review_columns_revision(alembic_config):
+def test_head_is_golden_record_revision(alembic_config):
     script = ScriptDirectory.from_config(alembic_config)
-    assert script.get_heads() == ["0002"]
-    revision = script.get_revision("0002")
-    assert revision.down_revision == "0001"
+    assert script.get_heads() == ["0003"]
+    revision = script.get_revision("0003")
+    assert revision.down_revision == "0002"
 
 
 def test_offline_upgrade_sql_adds_review_columns(alembic_config, capsys):
@@ -90,3 +90,23 @@ def test_offline_downgrade_sql_drops_review_columns(alembic_config, capsys):
 
     for column in ("reviewed_by", "review_note", "reviewed_at"):
         assert f"DROP COLUMN {column}" in sql
+
+
+def test_offline_upgrade_sql_creates_golden_schema(alembic_config, capsys):
+    command.upgrade(alembic_config, "0002:0003", sql=True)
+    sql = capsys.readouterr().out
+
+    assert "CREATE SCHEMA IF NOT EXISTS mdm_golden" in sql
+    assert "CREATE TABLE mdm_golden.customer_golden_record" in sql
+    assert "uq_golden_record_key" in sql
+    assert "chk_golden_customer_type" in sql
+    for index in ("ix_golden_record_email", "ix_golden_record_gst_number"):
+        assert f"CREATE INDEX {index}" in sql
+
+
+def test_offline_downgrade_sql_drops_golden_schema(alembic_config, capsys):
+    command.downgrade(alembic_config, "0003:0002", sql=True)
+    sql = capsys.readouterr().out
+
+    assert "DROP TABLE mdm_golden.customer_golden_record" in sql
+    assert "DROP SCHEMA IF EXISTS mdm_golden" in sql

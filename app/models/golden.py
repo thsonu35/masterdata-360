@@ -1,0 +1,94 @@
+from datetime import datetime
+from typing import Any
+
+from app.database.base import Base
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Identity,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class CustomerGoldenRecord(Base):
+    """The single trusted version of a customer (the golden record).
+
+    Approved staging records are promoted into this table, one row
+    per real-world customer. ``golden_key`` is the normalised
+    identity the row was matched on (``gst:<GSTIN>``,
+    ``email:<address>``, ``phone:<mobile>`` or, when a record has no
+    usable identity field, ``source:<system>:<record id>``), so
+    re-promoting the same customer updates the same row instead of
+    creating a second golden record.
+
+    ``source_ingestion_ids`` keeps the lineage -- every staging
+    record that has contributed to this row -- and
+    ``field_sources`` records which ingestion supplied each field's
+    current value, so a steward can always answer "where did this
+    value come from?". ``version`` counts promotions applied.
+    """
+
+    __tablename__ = "customer_golden_record"
+    __table_args__ = (
+        UniqueConstraint("golden_key", name="uq_golden_record_key"),
+        CheckConstraint(
+            "customer_type IN ('business', 'individual')",
+            name="chk_golden_customer_type",
+        ),
+        CheckConstraint("version >= 1", name="chk_golden_version_positive"),
+        Index("ix_golden_record_email", "email"),
+        Index("ix_golden_record_gst_number", "gst_number"),
+        {"schema": "mdm_golden"},
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        Identity(always=True),
+        primary_key=True,
+    )
+    golden_key: Mapped[str] = mapped_column(String(320), nullable=False)
+
+    customer_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    gst_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    customer_type: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    source_ingestion_ids: Mapped[list[int]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'[]'::jsonb"),
+    )
+    field_sources: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    )
+    version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default=text("1"),
+    )
+    promoted_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
