@@ -91,3 +91,50 @@ def normalize_city(city: str | None) -> str | None:
     if alias:
         return alias
     return " ".join(_normalise_word(word) for word in collapsed.split(" "))
+
+
+# Well-known disposable / throwaway mailbox providers. A customer
+# reachable only through one of these is a data-quality risk (the
+# mailbox may vanish within hours), so ingestion warns rather than
+# rejects: some legitimate signups do use them for privacy.
+DISPOSABLE_EMAIL_DOMAINS = frozenset({
+    "10minutemail.com",
+    "dispostable.com",
+    "emailondeck.com",
+    "fakeinbox.com",
+    "getnada.com",
+    "grr.la",
+    "guerrillamail.com",
+    "guerrillamailblock.com",
+    "maildrop.cc",
+    "mailinator.com",
+    "mintemail.com",
+    "mohmal.com",
+    "mytemp.email",
+    "sharklasers.com",
+    "spam4.me",
+    "temp-mail.org",
+    "tempmail.com",
+    "throwawaymail.com",
+    "trashmail.com",
+    "yopmail.com",
+})
+
+
+def is_disposable_email(email: str | None) -> bool:
+    """True when the email's domain is a disposable-mail provider.
+
+    Subdomains count too (``x@inbox.mailinator.com``), because these
+    providers hand out addresses under subdomains as well. Malformed
+    input is simply not disposable -- format validation lives in the
+    schema layer.
+    """
+    if not email or "@" not in email:
+        return False
+    domain = email.rsplit("@", 1)[1].strip().lower().rstrip(".")
+    if not domain:
+        return False
+    return any(
+        domain == provider or domain.endswith("." + provider)
+        for provider in DISPOSABLE_EMAIL_DOMAINS
+    )
