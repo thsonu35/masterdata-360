@@ -4,12 +4,11 @@ import logging
 import time
 import uuid
 
+from app.core.logging import request_id_var
+from app.core.metrics import registry
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
-
-from app.core.logging import request_id_var
-from app.core.metrics import registry
 
 logger = logging.getLogger("app.access")
 

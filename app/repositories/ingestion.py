@@ -1,11 +1,10 @@
-from datetime import datetime, timezone
-
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from datetime import UTC, datetime
 
 from app.models.ingestion import CustomerIngestion
 from app.schemas.ingestion import CustomerIngestionRequest
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
 
 def save_customer_ingestion(
@@ -220,7 +219,7 @@ def apply_approval_transition(
     same statement, and ``processed_at`` is stamped on a final
     approve/reject decision (cleared again on resubmit).
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     values = {
         "processing_status": target_status,
         "reviewed_by": reviewed_by,

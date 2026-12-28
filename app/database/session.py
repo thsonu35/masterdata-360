@@ -1,10 +1,8 @@
 
+from app.core.config import settings
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker
-
-from app.core.config import settings
-
 
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg",

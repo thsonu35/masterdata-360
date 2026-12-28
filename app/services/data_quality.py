@@ -50,9 +50,7 @@ def _normalise_word(word: str) -> str:
     parts = []
     for part in segments:
         letters = [ch for ch in part if ch.isalpha()]
-        if not letters:
-            parts.append(part)
-        elif len(segments) == 1 and part.isupper() and len(letters) <= 3:
+        if not letters or len(segments) == 1 and part.isupper() and len(letters) <= 3:
             parts.append(part)
         elif part.isupper() or part.islower():
             parts.append(part.capitalize())

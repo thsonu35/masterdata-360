@@ -1,9 +1,8 @@
 from collections.abc import Generator
 
-from sqlalchemy.orm import Session
-
 from app.database.session import SessionLocal
 from app.database.write_session import WriteSessionLocal
+from sqlalchemy.orm import Session
 
 
 def get_db() -> Generator[Session, None, None]:

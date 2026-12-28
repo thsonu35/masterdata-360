@@ -1,8 +1,6 @@
 import logging
 
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse, PlainTextResponse
-
+from app.api.v1.ingestion import router as ingestion_router
 from app.core.config import settings
 from app.core.errors import register_error_handlers
 from app.core.health import readiness
@@ -11,7 +9,8 @@ from app.core.metrics import registry as metrics_registry
 from app.core.middleware import RequestIdMiddleware
 from app.core.security import auth_enabled
 from app.database.session import engine
-from app.api.v1.ingestion import router as ingestion_router
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 configure_logging(level=settings.LOG_LEVEL, json_logs=settings.LOG_JSON)
 

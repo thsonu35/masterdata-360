@@ -1,7 +1,6 @@
 
-from sqlalchemy import text
-
 from app.database.session import engine
+from sqlalchemy import text
 
 
 def test_database_connection():

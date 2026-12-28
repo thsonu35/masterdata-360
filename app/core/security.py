@@ -18,10 +18,9 @@ import hmac
 import logging
 from functools import lru_cache
 
+from app.core.config import settings
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader
-
-from app.core.config import settings
 
 logger = logging.getLogger("app.security")
 

@@ -13,10 +13,6 @@ re-sending a batch is safe.
 
 import logging
 
-from pydantic import ValidationError
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
-
 from app.repositories.ingestion import (
     get_customer_ingestion,
     save_customer_ingestion,
@@ -25,6 +21,9 @@ from app.repositories.ingestion import (
 from app.schemas.ingestion import CustomerIngestionRequest
 from app.services.duplicates import find_duplicates
 from app.services.ingestion import validate_customer_data
+from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger("app.ingestion.bulk")
 

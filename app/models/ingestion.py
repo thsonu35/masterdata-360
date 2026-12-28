@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any
 
+from app.database.base import Base
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -14,8 +15,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-
-from app.database.base import Base
 
 
 class CustomerIngestion(Base):

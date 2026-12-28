@@ -1,10 +1,6 @@
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
-
 from app.core.config import settings
 from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
@@ -21,9 +17,9 @@ from app.schemas.ingestion import (
     ApprovalResponse,
     BulkIngestionRequest,
     BulkIngestionResponse,
-    CustomerIngestionRequest,
     CustomerIngestionDetail,
     CustomerIngestionListResponse,
+    CustomerIngestionRequest,
     CustomerIngestionResponse,
     DuplicateCheckResponse,
     IngestionStatsResponse,
@@ -37,6 +33,9 @@ from app.services.approval import (
 from app.services.bulk import BulkTooLargeError, process_bulk_ingestion
 from app.services.duplicates import find_duplicates
 from app.services.ingestion import validate_customer_data
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger("app.ingestion")
 
@@ -116,10 +115,11 @@ def ingest_customer(
             "database operation failed during ingestion",
             extra={"source_system": request.source_system},
         )
+        # DB error already logged above; keep the client detail generic.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Database operation failed",
-        )
+        ) from None
 
 @router.post(
     "/customers/bulk",
@@ -286,10 +286,11 @@ def _approval_action(
             "database operation failed during %s", action,
             extra={"ingestion_id": ingestion_id},
         )
+        # DB error already logged above; keep the client detail generic.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Database operation failed",
-        )
+        ) from None
     if updated is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
