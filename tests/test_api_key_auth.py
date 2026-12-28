@@ -1,10 +1,9 @@
 """Unit tests for API-key parsing, authentication and config rules."""
 
 import pytest
-from pydantic import ValidationError
-
 from app.core.config import Settings
 from app.core.security import authenticate, parse_api_keys
+from pydantic import ValidationError
 
 CRM_KEY = "crm-test-key-0123456789abcdef"
 ERP_KEY = "erp-test-key-fedcba9876543210"

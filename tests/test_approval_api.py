@@ -6,17 +6,16 @@ the state machine itself is covered in
 test_approval_state_machine.py.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from app.api.v1 import ingestion as ingestion_api
+from app.database.dependencies import get_write_db
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.v1 import ingestion as ingestion_api
-from app.database.dependencies import get_write_db
-
-NOW = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 
 
 def make_record(status="validated", record_id=1):

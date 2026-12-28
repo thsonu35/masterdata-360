@@ -1,5 +1,4 @@
 import pytest
-
 from app.schemas.ingestion import CustomerIngestionRequest
 from app.services.ingestion import validate_customer_data
 

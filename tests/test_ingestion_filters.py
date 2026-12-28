@@ -5,19 +5,18 @@ repository layer (the same conditions apply to the count and the page).
 No database is needed: the repository test captures the generated SQL.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from app.api.v1 import ingestion as ingestion_api
+from app.database.dependencies import get_db
+from app.repositories.ingestion import list_customer_ingestions
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
-from app.api.v1 import ingestion as ingestion_api
-from app.database.dependencies import get_db
-from app.repositories.ingestion import list_customer_ingestions
-
-NOW = datetime(2026, 12, 19, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 9, 0, tzinfo=UTC)
 
 
 def make_record(record_id=1):

@@ -1,11 +1,8 @@
 """Bulk edge cases: resends, duplicate flagging, database failures."""
 
-from types import SimpleNamespace
-
-import pytest
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.services import bulk
+from sqlalchemy.exc import SQLAlchemyError
 from tests.test_bulk_service import record, saved  # noqa: F401  (fixture)
 
 PROBABLE = {

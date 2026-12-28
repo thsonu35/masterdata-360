@@ -1,14 +1,13 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from app.api.v1 import ingestion as ingestion_api
+from app.database.dependencies import get_db
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.v1 import ingestion as ingestion_api
-from app.database.dependencies import get_db
-
-NOW = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 
 
 def make_record(record_id=1):

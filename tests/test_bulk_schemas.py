@@ -1,13 +1,12 @@
 """Bulk request/response schema shape."""
 
 import pytest
-from pydantic import ValidationError
-
 from app.schemas.ingestion import (
     BulkIngestionRequest,
     BulkIngestionResponse,
     BulkRecordResult,
 )
+from pydantic import ValidationError
 
 
 def test_bulk_request_requires_at_least_one_record():

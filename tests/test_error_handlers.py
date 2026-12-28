@@ -1,10 +1,9 @@
 import pytest
+from app.core.errors import register_error_handlers
+from app.core.middleware import REQUEST_ID_HEADER, RequestIdMiddleware
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
-
-from app.core.errors import register_error_handlers
-from app.core.middleware import REQUEST_ID_HEADER, RequestIdMiddleware
 
 
 class Payload(BaseModel):

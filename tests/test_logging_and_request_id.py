@@ -1,15 +1,14 @@
 import json
 import logging
 
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from app.core.logging import (
     JsonFormatter,
     RequestIdFilter,
     request_id_var,
 )
 from app.core.middleware import REQUEST_ID_HEADER, RequestIdMiddleware
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def make_record(message="hello", **extra):

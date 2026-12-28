@@ -2,10 +2,9 @@
 
 from types import SimpleNamespace
 
-from sqlalchemy.dialects import postgresql
-
 from app.repositories import ingestion as repo
 from app.services import duplicates
+from sqlalchemy.dialects import postgresql
 
 
 def record(record_id, source="crm", **customer):

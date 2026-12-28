@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from app.services import bulk
 
 

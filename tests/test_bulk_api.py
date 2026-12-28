@@ -3,13 +3,12 @@
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from app.api.v1 import ingestion as ingestion_api
 from app.core.security import require_api_key
 from app.database.dependencies import get_write_db
 from app.services import bulk
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from tests.test_bulk_service import record
 
 

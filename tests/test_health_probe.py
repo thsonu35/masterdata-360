@@ -1,8 +1,7 @@
 """Readiness probe logic, exercised with fake engines (no database)."""
 
-from sqlalchemy.exc import OperationalError
-
 from app.core.health import check_database, readiness
+from sqlalchemy.exc import OperationalError
 
 
 class _FakeConnection:

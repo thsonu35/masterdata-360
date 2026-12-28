@@ -3,11 +3,10 @@
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from app.api.v1 import ingestion as ingestion_api
 from app.database.dependencies import get_write_db
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 PAYLOAD = {
     "source_system": "crm",

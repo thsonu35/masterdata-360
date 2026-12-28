@@ -1,5 +1,4 @@
 import pytest
-
 from app.services.data_quality import is_disposable_email
 
 

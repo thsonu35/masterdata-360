@@ -1,9 +1,8 @@
 """Bulk-ingestion batch-size configuration."""
 
 import pytest
-from pydantic import ValidationError
-
 from app.core.config import Settings
+from pydantic import ValidationError
 
 BASE = {
     "DATABASE_HOST": "localhost",
@@ -20,7 +19,7 @@ def test_bulk_max_records_defaults_to_100():
 @pytest.mark.parametrize("value", [1, 250, 1000])
 def test_bulk_max_records_accepts_sane_values(value):
     settings = Settings(**BASE, BULK_INGESTION_MAX_RECORDS=value)
-    assert settings.BULK_INGESTION_MAX_RECORDS == value
+    assert value == settings.BULK_INGESTION_MAX_RECORDS
 
 
 @pytest.mark.parametrize("value", [0, -5, 1001])

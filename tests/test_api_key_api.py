@@ -1,13 +1,12 @@
 """API-key enforcement on the ingestion endpoints."""
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from app.api.v1 import ingestion as ingestion_api
 from app.core import security
 from app.core.errors import register_error_handlers
 from app.database.dependencies import get_db, get_write_db
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 CRM_KEY = "crm-test-key-0123456789abcdef"
 ERP_KEY = "erp-test-key-fedcba9876543210"

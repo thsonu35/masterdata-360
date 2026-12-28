@@ -2,10 +2,9 @@
 
 import re
 
-from fastapi.testclient import TestClient
-
 from app import main
 from app.core.metrics import MetricsRegistry
+from fastapi.testclient import TestClient
 
 client = TestClient(main.app)
 
@@ -50,8 +49,8 @@ def test_registry_escapes_label_values():
 
 def _counter(text, method, path, status):
     match = re.search(
-        r'http_requests_total\{method="%s",path="%s",status="%s"\} (\d+)'
-        % (method, re.escape(path), status),
+        rf'http_requests_total\{{method="{method}",path="{re.escape(path)}",'
+        rf'status="{status}"\}} (\d+)',
         text,
     )
     return int(match.group(1)) if match else 0

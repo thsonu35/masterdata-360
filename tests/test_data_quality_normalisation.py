@@ -1,5 +1,4 @@
 import pytest
-
 from app.services.data_quality import normalize_city, normalize_customer_name
 
 

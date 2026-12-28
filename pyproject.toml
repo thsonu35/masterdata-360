@@ -26,6 +26,9 @@ ignore = [
 "app/api/**/*.py" = ["B008"]
 # Alembic revisions are generated scaffolding with long identifiers.
 "migrations/**/*.py" = ["E501", "I001"]
+# The `saved` fixture is imported so pytest registers it; test parameters
+# of the same name then shadow the import, which is the fixture idiom.
+"tests/test_bulk_edge_cases.py" = ["F811"]
 
 [tool.ruff.format]
 quote-style = "double"

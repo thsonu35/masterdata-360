@@ -1,8 +1,7 @@
 """GET /health (liveness) and GET /ready (readiness) endpoints."""
 
-from fastapi.testclient import TestClient
-
 from app import main
+from fastapi.testclient import TestClient
 
 client = TestClient(main.app)
 

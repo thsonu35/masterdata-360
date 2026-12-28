@@ -10,10 +10,9 @@ later revisions == model, and init.sql == baseline.
 import importlib.util
 from pathlib import Path
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
-
-from app.database.base import Base
 import app.models.ingestion  # noqa: F401  (registers the table)
+from app.database.base import Base
+from sqlalchemy import CheckConstraint, UniqueConstraint
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BASELINE = (

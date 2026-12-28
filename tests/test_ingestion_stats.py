@@ -1,13 +1,12 @@
 """GET /api/v1/ingestion/stats — API shape and repository aggregation."""
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-from sqlalchemy.dialects import postgresql
-
 from app.api.v1 import ingestion as ingestion_api
 from app.database.dependencies import get_db
 from app.repositories.ingestion import get_ingestion_stats
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
 
 STATS = {
     "total": 5,

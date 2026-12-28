@@ -1,7 +1,6 @@
 """Approval state-machine tests: every action x every status."""
 
 import pytest
-
 from app.services.approval import (
     ALLOWED_FROM,
     PROCESSING_STATUSES,
