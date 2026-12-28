@@ -14,9 +14,12 @@ upstream system are safe and idempotent.
 - **Idempotent writes** — a unique constraint on
   `(source_system, source_record_id)` means re-sending the same record
   returns the existing ingestion instead of creating a duplicate.
-- **Data-quality checks** — missing contact details and malformed phone or
-  GST numbers are reported as warnings with a `quality_status` of `passed`
-  or `warning`, without rejecting the record outright.
+- **Data-quality checks** — missing contact details, malformed phone or
+  GST numbers and disposable email domains are reported as warnings with
+  a `quality_status` of `passed` or `warning`, without rejecting the
+  record outright; customer names and cities are normalised to one
+  canonical spelling (`Bangalore` -> `Bengaluru`) at ingestion. See
+  [docs/data-quality.md](docs/data-quality.md).
 - **Raw payload retention** — the original request is stored as JSONB in
   PostgreSQL for auditability and later reprocessing.
 - **Read/write separation** — a read-only engine (enforced with
