@@ -1,6 +1,7 @@
 import re
 
 from app.schemas.ingestion import CustomerIngestionRequest
+from app.services.data_quality import is_disposable_email
 
 # Indian GSTIN: 2-digit state code, 10-character PAN, entity code,
 # the letter "Z", and a checksum character.
@@ -48,6 +49,13 @@ def validate_customer_data(
     # Optional contact information checks
     if not customer.email:
         add_warning("email", "Customer email is missing")
+    elif is_disposable_email(str(customer.email)):
+        # Warn, don't reject: the mailbox may be a deliberate privacy
+        # choice, but stewards should know it may not stay reachable.
+        add_warning(
+            "email",
+            "Customer email uses a disposable email domain",
+        )
 
     if not customer.phone:
         add_warning("phone", "Customer phone number is missing")
