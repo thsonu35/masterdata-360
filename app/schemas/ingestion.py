@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.services.data_quality import normalize_city, normalize_customer_name
 
 
 class CustomerPayload(BaseModel):
@@ -14,6 +16,19 @@ class CustomerPayload(BaseModel):
     country: str | None = Field(default=None, max_length=100)
     gst_number: str | None = Field(default=None, max_length=20)
     customer_type: Literal["business", "individual"]
+
+    # Canonicalise display values at the boundary so the stored
+    # payload, duplicate checks and reporting all see one spelling
+    # (e.g. "BANGALORE" -> "Bengaluru"). See services/data_quality.
+    @field_validator("customer_name", mode="after")
+    @classmethod
+    def _normalise_name(cls, value: str) -> str:
+        return normalize_customer_name(value) or value
+
+    @field_validator("city", mode="after")
+    @classmethod
+    def _normalise_city(cls, value: str | None) -> str | None:
+        return normalize_city(value)
 
 
 class CustomerIngestionRequest(BaseModel):
