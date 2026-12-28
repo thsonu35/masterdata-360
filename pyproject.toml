@@ -1,0 +1,31 @@
+# Developer tooling configuration (lint + coverage).
+# Runtime dependencies stay in requirements.txt; this file only configures
+# the tools used locally and in CI. See docs/ci.md.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes (unused imports, redefinitions, undefined names)
+    "I",   # import sorting
+    "UP",  # pyupgrade (modern syntax for the target Python)
+    "B",   # bugbear (likely-bug patterns)
+    "SIM", # simplification suggestions
+]
+ignore = [
+    "E501", # line length is a formatter concern; long strings/URLs stay readable
+]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI's Depends()/Query() in parameter defaults is the framework idiom,
+# not the mutable-default bug B008 guards against.
+"app/api/**/*.py" = ["B008"]
+# Alembic revisions are generated scaffolding with long identifiers.
+"migrations/**/*.py" = ["E501", "I001"]
+
+[tool.ruff.format]
+quote-style = "double"
