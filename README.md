@@ -318,8 +318,13 @@ shapes, metric catalogue and scrape configuration.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest
+make check      # ruff lint + full test suite
+make coverage   # tests with branch coverage (90% floor)
 ```
+
+Lint (ruff), formatting and coverage are configured in `pyproject.toml`;
+see [docs/ci.md](docs/ci.md) for the CI checks and the one workflow file
+the repository owner still needs to add.
 
 The test suite covers validation rules, the read/filter/stats endpoints,
 API-key authentication (parsing, 401/403 enforcement, source-system
