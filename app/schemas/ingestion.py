@@ -191,3 +191,62 @@ class BulkIngestionResponse(BaseModel):
     rejected: int
     failed: int
     results: list[BulkRecordResult] = Field(default_factory=list)
+
+
+class PromoteRequest(BaseModel):
+    """A steward promoting an approved record to a golden record.
+
+    ``promoted_by`` is required so every promotion is attributable,
+    mirroring ``reviewed_by`` on approval actions; it is a plain
+    name/identifier until per-user authentication lands.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    promoted_by: str = Field(min_length=2, max_length=100)
+
+
+class GoldenRecordResponse(BaseModel):
+    """The single trusted version of a customer, with its lineage.
+
+    ``source_ingestion_ids`` lists every staging record that has
+    contributed to this golden record and ``field_sources`` maps
+    each field to the ingestion that supplied its current value, so
+    a steward can always answer "where did this value come from?".
+    ``version`` counts promotions applied.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    golden_key: str
+    customer_name: str
+    email: str | None = None
+    phone: str | None = None
+    city: str | None = None
+    country: str | None = None
+    gst_number: str | None = None
+    customer_type: str
+    source_ingestion_ids: list[int] = Field(default_factory=list)
+    field_sources: dict[str, int] = Field(default_factory=dict)
+    version: int
+    promoted_by: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PromotionResponse(BaseModel):
+    """Outcome of promoting one approved ingestion.
+
+    ``created`` is True when this promotion created the golden
+    record and False when it merged into an existing one;
+    ``changed_fields`` names the fields this promotion actually
+    changed (empty when re-promoting an unchanged record).
+    """
+
+    ingestion_id: int
+    golden_record_id: int
+    golden_key: str
+    created: bool
+    changed_fields: list[str] = Field(default_factory=list)
+    version: int
