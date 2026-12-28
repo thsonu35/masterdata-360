@@ -58,8 +58,7 @@ def test_compose_healthchecks_and_restart_policies():
 def test_compose_initialises_staging_schema():
     db = _compose()["services"]["db"]
     mounts = [str(v) for v in db["volumes"]]
-    assert any("db/init.sql" in m and "docker-entrypoint-initdb.d" in m
-               for m in mounts)
+    assert any("db/init.sql" in m and "docker-entrypoint-initdb.d" in m for m in mounts)
     assert any(m.startswith("pgdata:") for m in mounts)
 
 

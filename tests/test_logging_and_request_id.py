@@ -72,9 +72,7 @@ def test_middleware_generates_request_id():
 
 
 def test_middleware_honours_client_request_id():
-    response = make_client().get(
-        "/ping", headers={REQUEST_ID_HEADER: "trace-abc-42"}
-    )
+    response = make_client().get("/ping", headers={REQUEST_ID_HEADER: "trace-abc-42"})
     assert response.headers[REQUEST_ID_HEADER] == "trace-abc-42"
     assert response.json()["request_id"] == "trace-abc-42"
 

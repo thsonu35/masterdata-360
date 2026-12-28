@@ -23,9 +23,7 @@ def make_request(**customer_overrides) -> CustomerIngestionRequest:
 
 
 def test_name_and_city_normalised_in_payload():
-    request = make_request(
-        customer_name="  SOHAN   SINGH ", city="bangalore"
-    )
+    request = make_request(customer_name="  SOHAN   SINGH ", city="bangalore")
 
     assert request.customer.customer_name == "Sohan Singh"
     assert request.customer.city == "Bengaluru"
@@ -35,14 +33,11 @@ def test_name_and_city_normalised_in_payload():
 
 
 def test_disposable_email_warns_but_still_valid():
-    result = validate_customer_data(
-        make_request(email="temp@mailinator.com")
-    )
+    result = validate_customer_data(make_request(email="temp@mailinator.com"))
 
     assert result["quality_status"] == "warning"
     assert any(
-        warning["field"] == "email"
-        and "disposable" in warning["message"]
+        warning["field"] == "email" and "disposable" in warning["message"]
         for warning in result["warnings"]
     )
 

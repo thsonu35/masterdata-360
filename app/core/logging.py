@@ -14,9 +14,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 
 # Set by RequestIdMiddleware for the duration of each request.
-request_id_var: ContextVar[str | None] = ContextVar(
-    "request_id", default=None
-)
+request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 # Extra fields callers may attach via ``logger.info(..., extra={...})``
 # that should be promoted into the structured output.
@@ -43,9 +41,7 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload = {
-            "timestamp": datetime.fromtimestamp(
-                record.created, tz=UTC
-            ).isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -68,10 +64,7 @@ def configure_logging(level: str = "INFO", json_logs: bool = True) -> None:
         handler.setFormatter(JsonFormatter())
     else:
         handler.setFormatter(
-            logging.Formatter(
-                "%(asctime)s %(levelname)s %(name)s "
-                "[%(request_id)s] %(message)s"
-            )
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s")
         )
 
     root = logging.getLogger()

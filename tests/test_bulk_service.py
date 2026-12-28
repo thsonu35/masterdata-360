@@ -46,7 +46,8 @@ def saved(monkeypatch):
 
     monkeypatch.setattr(bulk, "save_customer_ingestion", fake_save)
     monkeypatch.setattr(
-        bulk, "get_customer_ingestion",
+        bulk,
+        "get_customer_ingestion",
         lambda db, i: SimpleNamespace(id=i, raw_payload={}),
     )
     monkeypatch.setattr(bulk, "find_duplicates", lambda db, r: [])
@@ -54,9 +55,7 @@ def saved(monkeypatch):
 
 
 def test_all_valid_records_are_created_with_summary(saved):
-    out = bulk.process_bulk_ingestion(
-        None, [record("CUST-1"), record("CUST-2")], max_records=100
-    )
+    out = bulk.process_bulk_ingestion(None, [record("CUST-1"), record("CUST-2")], max_records=100)
     assert out["total"] == 2
     assert out["created"] == 2
     assert [r["index"] for r in out["results"]] == [0, 1]
@@ -67,7 +66,8 @@ def test_all_valid_records_are_created_with_summary(saved):
 def test_one_malformed_record_does_not_block_the_batch(saved):
     bad = record("CUST-2", email="not-an-email")
     out = bulk.process_bulk_ingestion(
-        None, [record("CUST-1"), bad, record("CUST-3")],
+        None,
+        [record("CUST-1"), bad, record("CUST-3")],
         max_records=100,
     )
     assert out["created"] == 2
@@ -75,9 +75,7 @@ def test_one_malformed_record_does_not_block_the_batch(saved):
     rejected = out["results"][1]
     assert rejected["status"] == "rejected"
     assert rejected["source_record_id"] == "CUST-2"
-    assert any(
-        e["field"] == "customer.email" for e in rejected["errors"]
-    )
+    assert any(e["field"] == "customer.email" for e in rejected["errors"])
 
 
 def test_non_object_record_is_rejected_with_errors(saved):
@@ -88,9 +86,7 @@ def test_non_object_record_is_rejected_with_errors(saved):
 
 def test_oversized_batch_is_rejected_before_any_write(saved):
     with pytest.raises(bulk.BulkTooLargeError) as excinfo:
-        bulk.process_bulk_ingestion(
-            None, [record("CUST-1"), record("CUST-2")], max_records=1
-        )
+        bulk.process_bulk_ingestion(None, [record("CUST-1"), record("CUST-2")], max_records=1)
     assert excinfo.value.received == 2
     assert excinfo.value.maximum == 1
     assert saved["seen"] == {}

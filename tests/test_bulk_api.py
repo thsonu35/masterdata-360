@@ -19,7 +19,8 @@ def client(monkeypatch):
     app.dependency_overrides[get_write_db] = lambda: None
     ids = iter(range(200, 300))
     monkeypatch.setattr(
-        bulk, "save_customer_ingestion",
+        bulk,
+        "save_customer_ingestion",
         lambda db, request, validation_result: {
             "created": True,
             "ingestion_id": next(ids),
@@ -27,7 +28,8 @@ def client(monkeypatch):
         },
     )
     monkeypatch.setattr(
-        bulk, "get_customer_ingestion",
+        bulk,
+        "get_customer_ingestion",
         lambda db, i: SimpleNamespace(id=i, raw_payload={}),
     )
     monkeypatch.setattr(bulk, "find_duplicates", lambda db, r: [])
@@ -49,16 +51,12 @@ def test_bulk_endpoint_returns_per_record_results(client):
 
 
 def test_bulk_endpoint_rejects_empty_batch(client):
-    response = client.post(
-        "/api/v1/ingestion/customers/bulk", json={"records": []}
-    )
+    response = client.post("/api/v1/ingestion/customers/bulk", json={"records": []})
     assert response.status_code == 422
 
 
 def test_bulk_endpoint_413_when_batch_exceeds_cap(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api.settings, "BULK_INGESTION_MAX_RECORDS", 1
-    )
+    monkeypatch.setattr(ingestion_api.settings, "BULK_INGESTION_MAX_RECORDS", 1)
     response = client.post(
         "/api/v1/ingestion/customers/bulk",
         json={"records": [record("CUST-1"), record("CUST-2")]},

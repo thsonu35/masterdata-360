@@ -24,8 +24,7 @@ if auth_enabled():
     logger.info("API-key authentication enabled")
 else:
     logger.warning(
-        "API_KEYS is not set: ingestion API authentication is "
-        "DISABLED (local development only)"
+        "API_KEYS is not set: ingestion API authentication is DISABLED (local development only)"
     )
 
 app = FastAPI(
@@ -77,7 +76,6 @@ def readiness_check():
         status_code=200 if ready else 503,
         content=report,
     )
-
 
 
 @app.get("/metrics")

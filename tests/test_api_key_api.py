@@ -38,9 +38,7 @@ def client(monkeypatch):
     app.include_router(ingestion_api.router, prefix="/api/v1")
     app.dependency_overrides[get_db] = lambda: None
     app.dependency_overrides[get_write_db] = lambda: None
-    monkeypatch.setattr(
-        ingestion_api, "get_ingestion_stats", lambda db: STATS
-    )
+    monkeypatch.setattr(ingestion_api, "get_ingestion_stats", lambda db: STATS)
     monkeypatch.setattr(
         ingestion_api,
         "save_customer_ingestion",
@@ -50,12 +48,8 @@ def client(monkeypatch):
             "message": "Customer ingestion saved successfully",
         },
     )
-    monkeypatch.setattr(
-        ingestion_api, "get_customer_ingestion", lambda db, i: None
-    )
-    monkeypatch.setattr(
-        ingestion_api, "find_duplicates", lambda db, r: []
-    )
+    monkeypatch.setattr(ingestion_api, "get_customer_ingestion", lambda db, i: None)
+    monkeypatch.setattr(ingestion_api, "find_duplicates", lambda db, r: [])
     return TestClient(app)
 
 
@@ -78,9 +72,7 @@ def test_wrong_key_is_indistinguishable_from_missing(client):
 
 
 def test_valid_key_can_read(client):
-    response = client.get(
-        "/api/v1/ingestion/stats", headers={"X-API-Key": CRM_KEY}
-    )
+    response = client.get("/api/v1/ingestion/stats", headers={"X-API-Key": CRM_KEY})
     assert response.status_code == 200
     assert response.json()["total"] == 0
 

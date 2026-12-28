@@ -26,9 +26,7 @@ import time
 
 
 def _escape_label(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"').replace(
-        "\n", "\\n"
-    )
+    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
 class MetricsRegistry:
@@ -46,9 +44,7 @@ class MetricsRegistry:
         with self._lock:
             self._in_flight += 1
 
-    def request_finished(
-        self, method: str, path: str, status: int, duration_s: float
-    ) -> None:
+    def request_finished(self, method: str, path: str, status: int, duration_s: float) -> None:
         with self._lock:
             self._in_flight = max(0, self._in_flight - 1)
             key = (method, path, str(status))
@@ -57,9 +53,7 @@ class MetricsRegistry:
             self._duration_sum[duration_key] = (
                 self._duration_sum.get(duration_key, 0.0) + duration_s
             )
-            self._duration_count[duration_key] = (
-                self._duration_count.get(duration_key, 0) + 1
-            )
+            self._duration_count[duration_key] = self._duration_count.get(duration_key, 0) + 1
 
     def render(self) -> str:
         with self._lock:
@@ -70,8 +64,7 @@ class MetricsRegistry:
         uptime = time.monotonic() - self._started
 
         lines = [
-            "# HELP http_requests_total Total HTTP requests by "
-            "method, route and status.",
+            "# HELP http_requests_total Total HTTP requests by method, route and status.",
             "# TYPE http_requests_total counter",
         ]
         for (method, path, status), count in sorted(requests.items()):
@@ -87,21 +80,13 @@ class MetricsRegistry:
             "# TYPE http_request_duration_seconds summary",
         ]
         for (method, path), total in sorted(duration_sum.items()):
-            labels = (
-                f'method="{_escape_label(method)}",'
-                f'path="{_escape_label(path)}"'
-            )
+            labels = f'method="{_escape_label(method)}",path="{_escape_label(path)}"'
+            lines.append(f"http_request_duration_seconds_sum{{{labels}}} {total:.6f}")
             lines.append(
-                f"http_request_duration_seconds_sum{{{labels}}} "
-                f"{total:.6f}"
-            )
-            lines.append(
-                f"http_request_duration_seconds_count{{{labels}}} "
-                f"{duration_count[(method, path)]}"
+                f"http_request_duration_seconds_count{{{labels}}} {duration_count[(method, path)]}"
             )
         lines += [
-            "# HELP http_requests_in_flight HTTP requests currently "
-            "being served.",
+            "# HELP http_requests_in_flight HTTP requests currently being served.",
             "# TYPE http_requests_in_flight gauge",
             f"http_requests_in_flight {in_flight}",
             "# HELP process_uptime_seconds Seconds since the metrics "

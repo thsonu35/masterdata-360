@@ -36,14 +36,10 @@ def test_find_duplicates_scores_and_sorts_best_first(monkeypatch):
         gst_number="27AAAPL1234C1Z5",
     )
     same_business = record(2, source="erp", gst_number="27aaapl1234c1z5")
-    same_contact = record(
-        3, source="web", email="priya@example.com", phone="09876543210"
-    )
+    same_contact = record(3, source="web", email="priya@example.com", phone="09876543210")
     email_only = record(4, source="web", email="priya@example.com")
     unrelated = record(5, source="erp", email="other@example.com")
-    seen = fake_candidates(
-        monkeypatch, [email_only, unrelated, same_business, same_contact]
-    )
+    seen = fake_candidates(monkeypatch, [email_only, unrelated, same_business, same_contact])
 
     results = duplicates.find_duplicates(db=None, record=target)
 

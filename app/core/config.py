@@ -1,10 +1,8 @@
-
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-
     APP_NAME: str = "MasterData 360"
     APP_ENV: str = "development"
     DEBUG: bool = False
@@ -42,18 +40,12 @@ class Settings(BaseSettings):
     def _require_api_keys_in_production(self):
         # Fail closed: a production deployment must never come up
         # with the ingestion API open to anyone who can reach it.
-        if self.APP_ENV.strip().lower() in {"production", "prod"} \
-                and not self.API_KEYS.strip():
-            raise ValueError(
-                "API_KEYS must be set when APP_ENV is production"
-            )
+        if self.APP_ENV.strip().lower() in {"production", "prod"} and not self.API_KEYS.strip():
+            raise ValueError("API_KEYS must be set when APP_ENV is production")
         return self
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=True,
-        extra="ignore"
+        env_file=".env", env_file_encoding="utf-8", case_sensitive=True, extra="ignore"
     )
 
 

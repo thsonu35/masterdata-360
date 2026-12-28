@@ -35,9 +35,7 @@ def client():
 
 
 def test_get_ingestion_by_id(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api, "get_customer_ingestion", lambda db, i: make_record(i)
-    )
+    monkeypatch.setattr(ingestion_api, "get_customer_ingestion", lambda db, i: make_record(i))
     response = client.get("/api/v1/ingestion/customers/7")
     assert response.status_code == 200
     body = response.json()
@@ -47,9 +45,7 @@ def test_get_ingestion_by_id(client, monkeypatch):
 
 
 def test_get_missing_ingestion_returns_404(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api, "get_customer_ingestion", lambda db, i: None
-    )
+    monkeypatch.setattr(ingestion_api, "get_customer_ingestion", lambda db, i: None)
     response = client.get("/api/v1/ingestion/customers/999")
     assert response.status_code == 404
     assert response.json()["detail"] == "Customer ingestion not found"
@@ -63,9 +59,7 @@ def test_list_ingestions_pagination(client, monkeypatch):
         return [make_record(3), make_record(2)], 5
 
     monkeypatch.setattr(ingestion_api, "list_customer_ingestions", fake_list)
-    response = client.get(
-        "/api/v1/ingestion/customers", params={"limit": 2, "offset": 2}
-    )
+    response = client.get("/api/v1/ingestion/customers", params={"limit": 2, "offset": 2})
     assert response.status_code == 200
     body = response.json()
     assert seen == {

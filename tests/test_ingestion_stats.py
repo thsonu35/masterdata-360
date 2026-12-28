@@ -65,10 +65,7 @@ def test_repository_stats_groups_by_each_dimension():
 
     assert get_ingestion_stats(db) == STATS
 
-    sql = [
-        str(s.compile(dialect=postgresql.dialect()))
-        for s in db.statements
-    ]
+    sql = [str(s.compile(dialect=postgresql.dialect())) for s in db.statements]
     assert "count(" in sql[0]
     assert "GROUP BY" in sql[1] and "quality_status" in sql[1]
     assert "GROUP BY" in sql[2] and "processing_status" in sql[2]
@@ -76,9 +73,7 @@ def test_repository_stats_groups_by_each_dimension():
 
 
 def test_repository_stats_empty_table():
-    db = FakeSession(
-        [FakeResult(scalar=0), FakeResult(), FakeResult(), FakeResult()]
-    )
+    db = FakeSession([FakeResult(scalar=0), FakeResult(), FakeResult(), FakeResult()])
     stats = get_ingestion_stats(db)
     assert stats == {
         "total": 0,

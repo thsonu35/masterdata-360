@@ -35,9 +35,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("source_system", sa.String(length=100), nullable=False),
-        sa.Column(
-            "source_record_id", sa.String(length=100), nullable=False
-        ),
+        sa.Column("source_record_id", sa.String(length=100), nullable=False),
         sa.Column(
             "raw_payload",
             postgresql.JSONB(astext_type=sa.Text()),
@@ -67,9 +65,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
             nullable=False,
         ),
-        sa.Column(
-            "processed_at", sa.DateTime(timezone=True), nullable=True
-        ),
+        sa.Column("processed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),

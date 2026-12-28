@@ -33,9 +33,7 @@ def _error_response(
     )
 
 
-async def http_exception_handler(
-    request: Request, exc: StarletteHTTPException
-) -> JSONResponse:
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     code = {
         400: "bad_request",
         401: "unauthorized",
@@ -54,9 +52,7 @@ async def http_exception_handler(
     # Preserve headers set on the exception (e.g. WWW-Authenticate
     # on a 401) -- dropping them would break clients that key off
     # them to know how to authenticate.
-    return _error_response(
-        exc.status_code, code, exc.detail, headers=exc.headers
-    )
+    return _error_response(exc.status_code, code, exc.detail, headers=exc.headers)
 
 
 async def validation_exception_handler(
@@ -75,22 +71,12 @@ async def validation_exception_handler(
     return _error_response(422, "validation_error", detail)
 
 
-async def unhandled_exception_handler(
-    request: Request, exc: Exception
-) -> JSONResponse:
-    logger.exception(
-        "unhandled error on %s %s", request.method, request.url.path
-    )
-    return _error_response(
-        500, "internal_error", "Internal server error"
-    )
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("unhandled error on %s %s", request.method, request.url.path)
+    return _error_response(500, "internal_error", "Internal server error")
 
 
 def register_error_handlers(app: FastAPI) -> None:
-    app.add_exception_handler(
-        StarletteHTTPException, http_exception_handler
-    )
-    app.add_exception_handler(
-        RequestValidationError, validation_exception_handler
-    )
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

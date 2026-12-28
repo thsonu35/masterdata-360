@@ -47,9 +47,7 @@ def store(monkeypatch):
         record.reviewed_at = NOW
         return record
 
-    monkeypatch.setattr(
-        ingestion_api, "apply_approval_transition", fake_transition
-    )
+    monkeypatch.setattr(ingestion_api, "apply_approval_transition", fake_transition)
     return record
 
 
@@ -140,9 +138,7 @@ def test_missing_record_404(client, store):
 
 
 def test_reviewed_by_is_required(client, store):
-    response = client.post(
-        "/api/v1/ingestion/customers/1/approve", json={}
-    )
+    response = client.post("/api/v1/ingestion/customers/1/approve", json={})
     assert response.status_code == 422
 
 

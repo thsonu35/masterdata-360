@@ -53,18 +53,14 @@ def parse_api_keys(raw: str) -> dict[str, str]:
         source_system = source_system.strip()
         key = key.strip()
         if not separator or not source_system or not key:
-            raise ValueError(
-                "API_KEYS entries must look like 'source_system:key'"
-            )
+            raise ValueError("API_KEYS entries must look like 'source_system:key'")
         if len(key) < MIN_API_KEY_LENGTH:
             raise ValueError(
                 f"API key for source system '{source_system}' is too "
                 f"short (minimum {MIN_API_KEY_LENGTH} characters)"
             )
         if source_system in keys:
-            raise ValueError(
-                f"duplicate API key for source system '{source_system}'"
-            )
+            raise ValueError(f"duplicate API key for source system '{source_system}'")
         keys[source_system] = key
     return keys
 
@@ -114,9 +110,7 @@ def require_api_key(
     return source_system
 
 
-def require_source_match(
-    authenticated_source: str | None, payload_source: str
-) -> None:
+def require_source_match(authenticated_source: str | None, payload_source: str) -> None:
     """Bind an ingestion write to the key's source system.
 
     A CRM key must not be able to write records claiming to come
@@ -127,15 +121,11 @@ def require_source_match(
         return
     if authenticated_source != payload_source:
         logger.warning(
-            "source system mismatch: key belongs to %s, payload "
-            "claims %s",
+            "source system mismatch: key belongs to %s, payload claims %s",
             authenticated_source,
             payload_source,
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "API key does not belong to source_system "
-                f"'{payload_source}'"
-            ),
+            detail=(f"API key does not belong to source_system '{payload_source}'"),
         )

@@ -95,28 +95,30 @@ def normalize_city(city: str | None) -> str | None:
 # reachable only through one of these is a data-quality risk (the
 # mailbox may vanish within hours), so ingestion warns rather than
 # rejects: some legitimate signups do use them for privacy.
-DISPOSABLE_EMAIL_DOMAINS = frozenset({
-    "10minutemail.com",
-    "dispostable.com",
-    "emailondeck.com",
-    "fakeinbox.com",
-    "getnada.com",
-    "grr.la",
-    "guerrillamail.com",
-    "guerrillamailblock.com",
-    "maildrop.cc",
-    "mailinator.com",
-    "mintemail.com",
-    "mohmal.com",
-    "mytemp.email",
-    "sharklasers.com",
-    "spam4.me",
-    "temp-mail.org",
-    "tempmail.com",
-    "throwawaymail.com",
-    "trashmail.com",
-    "yopmail.com",
-})
+DISPOSABLE_EMAIL_DOMAINS = frozenset(
+    {
+        "10minutemail.com",
+        "dispostable.com",
+        "emailondeck.com",
+        "fakeinbox.com",
+        "getnada.com",
+        "grr.la",
+        "guerrillamail.com",
+        "guerrillamailblock.com",
+        "maildrop.cc",
+        "mailinator.com",
+        "mintemail.com",
+        "mohmal.com",
+        "mytemp.email",
+        "sharklasers.com",
+        "spam4.me",
+        "temp-mail.org",
+        "tempmail.com",
+        "throwawaymail.com",
+        "trashmail.com",
+        "yopmail.com",
+    }
+)
 
 
 def is_disposable_email(email: str | None) -> bool:

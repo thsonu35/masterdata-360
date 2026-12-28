@@ -5,9 +5,7 @@ from app.services.data_quality import is_disposable_email
 
 # Indian GSTIN: 2-digit state code, 10-character PAN, entity code,
 # the letter "Z", and a checksum character.
-GSTIN_PATTERN = re.compile(
-    r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"
-)
+GSTIN_PATTERN = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 
 # Indian mobile numbers, optionally prefixed with +91 / 91 / 0.
 INDIAN_MOBILE_PATTERN = re.compile(r"^(?:\+?91|0)?[6-9]\d{9}$")
@@ -22,10 +20,7 @@ def _is_valid_phone(phone: str) -> bool:
         # Indian numbers must be valid mobiles, not just any
         # international-looking digit string.
         return bool(INDIAN_MOBILE_PATTERN.match(compact))
-    return bool(
-        INDIAN_MOBILE_PATTERN.match(compact)
-        or INTERNATIONAL_PHONE_PATTERN.match(compact)
-    )
+    return bool(INDIAN_MOBILE_PATTERN.match(compact) or INTERNATIONAL_PHONE_PATTERN.match(compact))
 
 
 def _is_valid_gstin(gst_number: str) -> bool:
@@ -40,11 +35,13 @@ def validate_customer_data(
     warnings = []
 
     def add_warning(field: str, message: str) -> None:
-        warnings.append({
-            "field": field,
-            "message": message,
-            "severity": "warning",
-        })
+        warnings.append(
+            {
+                "field": field,
+                "message": message,
+                "severity": "warning",
+            }
+        )
 
     # Optional contact information checks
     if not customer.email:

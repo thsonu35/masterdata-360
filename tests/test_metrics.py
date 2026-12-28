@@ -20,14 +20,10 @@ def test_registry_renders_prometheus_text():
 
     text = registry.render()
     assert "# TYPE http_requests_total counter" in text
-    assert 'http_requests_total{method="GET",path="/ready",' \
-        'status="200"} 2' in text
-    assert 'http_requests_total{method="POST",' \
-        'path="/api/v1/ingestion",status="201"} 1' in text
-    assert 'http_request_duration_seconds_count{method="GET",' \
-        'path="/ready"} 2' in text
-    assert 'http_request_duration_seconds_sum{method="GET",' \
-        'path="/ready"} 0.200000' in text
+    assert 'http_requests_total{method="GET",path="/ready",status="200"} 2' in text
+    assert 'http_requests_total{method="POST",path="/api/v1/ingestion",status="201"} 1' in text
+    assert 'http_request_duration_seconds_count{method="GET",path="/ready"} 2' in text
+    assert 'http_request_duration_seconds_sum{method="GET",path="/ready"} 0.200000' in text
     assert "http_requests_in_flight 0" in text
     assert "process_uptime_seconds" in text
 
@@ -65,12 +61,12 @@ def test_metrics_endpoint_records_application_traffic():
     assert after.status_code == 200
     assert after.headers["content-type"].startswith("text/plain")
     text = after.text
-    assert _counter(text, "GET", "/health", "200") == \
-        _counter(before, "GET", "/health", "200") + 1
+    assert _counter(text, "GET", "/health", "200") == _counter(before, "GET", "/health", "200") + 1
     # Unmatched URLs share one label instead of minting a series
     # per scanned path.
-    assert _counter(text, "GET", "unmatched", "404") == \
-        _counter(before, "GET", "unmatched", "404") + 1
+    assert (
+        _counter(text, "GET", "unmatched", "404") == _counter(before, "GET", "unmatched", "404") + 1
+    )
     assert "/no-such-route" not in text
     # Scraping /metrics does not count itself.
     assert _counter(text, "GET", "/metrics", "200") == 0

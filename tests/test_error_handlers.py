@@ -32,9 +32,7 @@ def client():
 
 
 def test_http_error_envelope_keeps_detail_and_adds_code(client):
-    response = client.get(
-        "/missing", headers={REQUEST_ID_HEADER: "req-404"}
-    )
+    response = client.get("/missing", headers={REQUEST_ID_HEADER: "req-404"})
     assert response.status_code == 404
     body = response.json()
     assert body["detail"] == "Customer not found"

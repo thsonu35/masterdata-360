@@ -33,8 +33,7 @@ class BulkTooLargeError(ValueError):
 
     def __init__(self, received: int, maximum: int):
         super().__init__(
-            f"bulk ingestion accepts at most {maximum} records "
-            f"per request, got {received}"
+            f"bulk ingestion accepts at most {maximum} records per request, got {received}"
         )
         self.received = received
         self.maximum = maximum
@@ -79,9 +78,7 @@ def _ingest_one(
 
     # Same source binding as the single-record endpoint, applied
     # per record: a key may only write for its own source system.
-    if authenticated_source is not None and (
-        request.source_system != authenticated_source
-    ):
+    if authenticated_source is not None and (request.source_system != authenticated_source):
         return _rejected(
             index,
             [
@@ -109,18 +106,15 @@ def _ingest_one(
             stored = get_customer_ingestion(db, saved["ingestion_id"])
             if stored is not None:
                 duplicates = find_duplicates(db, stored)
-            if any(
-                d["classification"] == "probable" for d in duplicates
-            ):
+            if any(d["classification"] == "probable" for d in duplicates):
                 processing_status = "duplicate_review"
-                set_processing_status(
-                    db, saved["ingestion_id"], processing_status
-                )
+                set_processing_status(db, saved["ingestion_id"], processing_status)
     except SQLAlchemyError:
         # save_customer_ingestion / set_processing_status roll back
         # their own transaction; later records start clean.
         logger.exception(
-            "database operation failed for bulk record %d", index,
+            "database operation failed for bulk record %d",
+            index,
             extra={"source_system": request.source_system},
         )
         return {
@@ -166,8 +160,7 @@ def process_bulk_ingestion(
         raise BulkTooLargeError(len(records), max_records)
 
     results = [
-        _ingest_one(db, index, raw, authenticated_source)
-        for index, raw in enumerate(records)
+        _ingest_one(db, index, raw, authenticated_source) for index, raw in enumerate(records)
     ]
     summary = {
         "total": len(results),
@@ -180,8 +173,7 @@ def process_bulk_ingestion(
     for result in results:
         summary[result["status"]] += 1
     logger.info(
-        "bulk ingestion: %d total, %d created, %d already_exists, "
-        "%d rejected, %d failed",
+        "bulk ingestion: %d total, %d created, %d already_exists, %d rejected, %d failed",
         summary["total"],
         summary["created"],
         summary["already_exists"],

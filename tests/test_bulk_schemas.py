@@ -31,7 +31,11 @@ def test_bulk_result_defaults_are_empty_collections():
 
 def test_bulk_response_carries_summary_counts():
     response = BulkIngestionResponse(
-        total=2, created=1, already_exists=0, rejected=1, failed=0,
+        total=2,
+        created=1,
+        already_exists=0,
+        rejected=1,
+        failed=0,
         results=[
             BulkRecordResult(index=0, status="created", ingestion_id=7),
             BulkRecordResult(index=1, status="rejected"),

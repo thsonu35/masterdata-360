@@ -80,13 +80,9 @@ def ingest_customer(
             stored = get_customer_ingestion(db, result["ingestion_id"])
             if stored is not None:
                 duplicates = find_duplicates(db, stored)
-            if any(
-                d["classification"] == "probable" for d in duplicates
-            ):
+            if any(d["classification"] == "probable" for d in duplicates):
                 processing_status = "duplicate_review"
-                set_processing_status(
-                    db, result["ingestion_id"], processing_status
-                )
+                set_processing_status(db, result["ingestion_id"], processing_status)
 
         logger.info(
             "customer ingestion %s (quality=%s, warnings=%d)",
@@ -120,6 +116,7 @@ def ingest_customer(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Database operation failed",
         ) from None
+
 
 @router.post(
     "/customers/bulk",
@@ -283,7 +280,8 @@ def _approval_action(
         )
     except SQLAlchemyError:
         logger.exception(
-            "database operation failed during %s", action,
+            "database operation failed during %s",
+            action,
             extra={"ingestion_id": ingestion_id},
         )
         # DB error already logged above; keep the client detail generic.
@@ -295,8 +293,7 @@ def _approval_action(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"cannot {action} a record in status "
-                f"'{previous_status}'; it changed concurrently"
+                f"cannot {action} a record in status '{previous_status}'; it changed concurrently"
             ),
         )
     logger.info(

@@ -24,9 +24,7 @@ def save_customer_ingestion(
                 processing_status="validated",
                 validation_warnings=validation_result["warnings"],
             )
-            .on_conflict_do_nothing(
-                constraint="uq_customer_source_record"
-            )
+            .on_conflict_do_nothing(constraint="uq_customer_source_record")
             .returning(CustomerIngestion.id)
         )
 
@@ -60,9 +58,8 @@ def save_customer_ingestion(
         db.rollback()
         raise
 
-def get_customer_ingestion(
-    db: Session, ingestion_id: int
-) -> CustomerIngestion | None:
+
+def get_customer_ingestion(db: Session, ingestion_id: int) -> CustomerIngestion | None:
     return db.execute(
         select(CustomerIngestion).where(CustomerIngestion.id == ingestion_id)
     ).scalar_one_or_none()
@@ -87,14 +84,10 @@ def list_customer_ingestions(
     if quality_status is not None:
         conditions.append(CustomerIngestion.quality_status == quality_status)
     if processing_status is not None:
-        conditions.append(
-            CustomerIngestion.processing_status == processing_status
-        )
+        conditions.append(CustomerIngestion.processing_status == processing_status)
 
     total = db.execute(
-        select(func.count())
-        .select_from(CustomerIngestion)
-        .where(*conditions)
+        select(func.count()).select_from(CustomerIngestion).where(*conditions)
     ).scalar_one()
     items = list(
         db.execute(
@@ -120,9 +113,7 @@ def get_ingestion_stats(db: Session) -> dict:
         ).all()
         return {value: count for value, count in rows}
 
-    total = db.execute(
-        select(func.count()).select_from(CustomerIngestion)
-    ).scalar_one()
+    total = db.execute(select(func.count()).select_from(CustomerIngestion)).scalar_one()
     return {
         "total": total,
         "by_quality_status": counts_by(CustomerIngestion.quality_status),
@@ -151,24 +142,16 @@ def find_duplicate_candidates(
 
     conditions = []
     if match_keys.get("email"):
-        conditions.append(
-            func.lower(func.trim(customer["email"].astext))
-            == match_keys["email"]
-        )
+        conditions.append(func.lower(func.trim(customer["email"].astext)) == match_keys["email"])
     if match_keys.get("gst_number"):
         conditions.append(
-            func.upper(func.trim(customer["gst_number"].astext))
-            == match_keys["gst_number"]
+            func.upper(func.trim(customer["gst_number"].astext)) == match_keys["gst_number"]
         )
     if match_keys.get("phone"):
-        digits = func.regexp_replace(
-            customer["phone"].astext, r"\D", "", "g"
-        )
+        digits = func.regexp_replace(customer["phone"].astext, r"\D", "", "g")
         # Strip a leading 91 (12 digits) or 0 (11 digits) so stored
         # numbers compare equal to the normalised 10-digit mobile.
-        normalised = func.regexp_replace(
-            digits, r"^(91|0)([6-9][0-9]{9})$", r"\2"
-        )
+        normalised = func.regexp_replace(digits, r"^(91|0)([6-9][0-9]{9})$", r"\2")
         conditions.append(normalised == match_keys["phone"])
 
     if not conditions:
@@ -185,9 +168,7 @@ def find_duplicate_candidates(
     return list(db.execute(statement).scalars())
 
 
-def set_processing_status(
-    db: Session, ingestion_id: int, processing_status: str
-) -> None:
+def set_processing_status(db: Session, ingestion_id: int, processing_status: str) -> None:
     """Move one ingestion to a new processing status and commit."""
     try:
         db.execute(
@@ -225,18 +206,14 @@ def apply_approval_transition(
         "reviewed_by": reviewed_by,
         "review_note": review_note,
         "reviewed_at": now,
-        "processed_at": (
-            now if target_status in ("approved", "rejected") else None
-        ),
+        "processed_at": (now if target_status in ("approved", "rejected") else None),
     }
     try:
         updated_id = db.execute(
             update(CustomerIngestion)
             .where(
                 CustomerIngestion.id == ingestion_id,
-                CustomerIngestion.processing_status.in_(
-                    sorted(allowed_from)
-                ),
+                CustomerIngestion.processing_status.in_(sorted(allowed_from)),
             )
             .values(**values)
             .returning(CustomerIngestion.id)

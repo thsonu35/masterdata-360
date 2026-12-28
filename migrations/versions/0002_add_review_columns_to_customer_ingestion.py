@@ -38,20 +38,12 @@ def upgrade() -> None:
     )
     op.add_column(
         "customer_ingestion",
-        sa.Column(
-            "reviewed_at", sa.DateTime(timezone=True), nullable=True
-        ),
+        sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
         schema="mdm_staging",
     )
 
 
 def downgrade() -> None:
-    op.drop_column(
-        "customer_ingestion", "reviewed_at", schema="mdm_staging"
-    )
-    op.drop_column(
-        "customer_ingestion", "review_note", schema="mdm_staging"
-    )
-    op.drop_column(
-        "customer_ingestion", "reviewed_by", schema="mdm_staging"
-    )
+    op.drop_column("customer_ingestion", "reviewed_at", schema="mdm_staging")
+    op.drop_column("customer_ingestion", "review_note", schema="mdm_staging")
+    op.drop_column("customer_ingestion", "reviewed_by", schema="mdm_staging")

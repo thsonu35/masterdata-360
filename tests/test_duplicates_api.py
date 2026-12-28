@@ -37,9 +37,7 @@ def client():
 
 
 def test_duplicates_endpoint_returns_scored_matches(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api, "get_customer_ingestion", lambda db, i: make_record(i)
-    )
+    monkeypatch.setattr(ingestion_api, "get_customer_ingestion", lambda db, i: make_record(i))
     monkeypatch.setattr(
         ingestion_api,
         "find_duplicates",
@@ -72,9 +70,7 @@ def test_duplicates_endpoint_returns_scored_matches(client, monkeypatch):
 
 
 def test_duplicates_endpoint_empty_when_no_matches(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api, "get_customer_ingestion", lambda db, i: make_record(i)
-    )
+    monkeypatch.setattr(ingestion_api, "get_customer_ingestion", lambda db, i: make_record(i))
     monkeypatch.setattr(ingestion_api, "find_duplicates", lambda db, r: [])
     response = client.get("/api/v1/ingestion/customers/1/duplicates")
     assert response.status_code == 200
@@ -82,9 +78,7 @@ def test_duplicates_endpoint_empty_when_no_matches(client, monkeypatch):
 
 
 def test_duplicates_endpoint_404_for_missing_record(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api, "get_customer_ingestion", lambda db, i: None
-    )
+    monkeypatch.setattr(ingestion_api, "get_customer_ingestion", lambda db, i: None)
     response = client.get("/api/v1/ingestion/customers/999/duplicates")
     assert response.status_code == 404
     assert response.json()["detail"] == "Customer ingestion not found"

@@ -35,9 +35,7 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next) -> Response:
-        request_id = request.headers.get(REQUEST_ID_HEADER) or str(
-            uuid.uuid4()
-        )
+        request_id = request.headers.get(REQUEST_ID_HEADER) or str(uuid.uuid4())
         token = request_id_var.set(request_id)
         started = time.perf_counter()
         # Scrapes of /metrics itself are not recorded, so the

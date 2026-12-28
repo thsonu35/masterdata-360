@@ -34,9 +34,7 @@ def test_single_head_with_baseline_revision(alembic_config):
         assert revision.down_revision is not None
 
 
-def test_offline_upgrade_sql_creates_staging_schema(
-    alembic_config, capsys
-):
+def test_offline_upgrade_sql_creates_staging_schema(alembic_config, capsys):
     command.upgrade(alembic_config, "head", sql=True)
     sql = capsys.readouterr().out
 
@@ -55,9 +53,7 @@ def test_offline_upgrade_sql_creates_staging_schema(
         assert f"CREATE INDEX {index}" in sql
 
 
-def test_offline_downgrade_sql_drops_staging_schema(
-    alembic_config, capsys
-):
+def test_offline_downgrade_sql_drops_staging_schema(alembic_config, capsys):
     command.downgrade(alembic_config, "0001:base", sql=True)
     sql = capsys.readouterr().out
 
@@ -78,9 +74,7 @@ def test_head_is_review_columns_revision(alembic_config):
     assert revision.down_revision == "0001"
 
 
-def test_offline_upgrade_sql_adds_review_columns(
-    alembic_config, capsys
-):
+def test_offline_upgrade_sql_adds_review_columns(alembic_config, capsys):
     command.upgrade(alembic_config, "0001:0002", sql=True)
     sql = capsys.readouterr().out
 
@@ -90,9 +84,7 @@ def test_offline_upgrade_sql_adds_review_columns(
     assert "ADD COLUMN reviewed_at TIMESTAMP WITH TIME ZONE" in sql
 
 
-def test_offline_downgrade_sql_drops_review_columns(
-    alembic_config, capsys
-):
+def test_offline_downgrade_sql_drops_review_columns(alembic_config, capsys):
     command.downgrade(alembic_config, "0002:0001", sql=True)
     sql = capsys.readouterr().out
 

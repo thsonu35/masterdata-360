@@ -37,12 +37,8 @@ PROCESSING_STATUSES = (
 # Statuses from which each approval action may be taken.
 ALLOWED_FROM: dict[str, frozenset[str]] = {
     "submit": frozenset({"validated", "duplicate_review", "rejected"}),
-    "approve": frozenset(
-        {"validated", "duplicate_review", "pending_approval"}
-    ),
-    "reject": frozenset(
-        {"validated", "duplicate_review", "pending_approval"}
-    ),
+    "approve": frozenset({"validated", "duplicate_review", "pending_approval"}),
+    "reject": frozenset({"validated", "duplicate_review", "pending_approval"}),
 }
 
 # The status each action moves a record to.
@@ -66,11 +62,7 @@ class InvalidTransitionError(ValueError):
         super().__init__(
             f"cannot {action} a record in status "
             f"'{current_status}'"
-            + (
-                f"; allowed from: {', '.join(self.allowed_from)}"
-                if self.allowed_from
-                else ""
-            )
+            + (f"; allowed from: {', '.join(self.allowed_from)}" if self.allowed_from else "")
         )
 
 

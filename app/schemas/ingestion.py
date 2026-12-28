@@ -35,6 +35,7 @@ class CustomerIngestionRequest(BaseModel):
     source_record_id: str = Field(min_length=1, max_length=100)
     customer: CustomerPayload
 
+
 class ValidationWarning(BaseModel):
     field: str
     message: str
@@ -100,7 +101,6 @@ class IngestionStatsResponse(BaseModel):
     by_quality_status: dict[str, int] = Field(default_factory=dict)
     by_processing_status: dict[str, int] = Field(default_factory=dict)
     by_source_system: dict[str, int] = Field(default_factory=dict)
-
 
 
 class DuplicateCheckResponse(BaseModel):

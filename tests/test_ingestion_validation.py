@@ -35,9 +35,7 @@ def test_complete_business_customer_passes():
 
 
 def test_missing_optional_fields_warn():
-    result = validate_customer_data(
-        make_request(email=None, phone=None, city=None, country=None)
-    )
+    result = validate_customer_data(make_request(email=None, phone=None, city=None, country=None))
 
     assert result["quality_status"] == "warning"
     assert warning_fields(result) == {"email", "phone", "city", "country"}
@@ -82,9 +80,7 @@ def test_business_customer_without_gst_warns():
 
 
 def test_individual_customer_without_gst_passes():
-    result = validate_customer_data(
-        make_request(customer_type="individual", gst_number=None)
-    )
+    result = validate_customer_data(make_request(customer_type="individual", gst_number=None))
 
     assert result["quality_status"] == "passed"
 

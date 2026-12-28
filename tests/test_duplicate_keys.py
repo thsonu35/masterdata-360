@@ -88,9 +88,7 @@ def test_email_and_phone_together_are_probable():
 
 
 def test_single_contact_match_is_only_possible():
-    score, _ = score_match(
-        keys(email="a@example.com"), keys(email="a@example.com")
-    )
+    score, _ = score_match(keys(email="a@example.com"), keys(email="a@example.com"))
     assert classify(score) == "possible"
 
 

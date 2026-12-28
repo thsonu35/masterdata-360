@@ -54,12 +54,8 @@ def client(monkeypatch):
     return TestClient(app)
 
 
-def test_probable_duplicate_moves_record_to_duplicate_review(
-    client, monkeypatch
-):
-    monkeypatch.setattr(
-        ingestion_api, "find_duplicates", lambda db, r: [PROBABLE]
-    )
+def test_probable_duplicate_moves_record_to_duplicate_review(client, monkeypatch):
+    monkeypatch.setattr(ingestion_api, "find_duplicates", lambda db, r: [PROBABLE])
     flagged = {}
     monkeypatch.setattr(
         ingestion_api,
@@ -75,9 +71,7 @@ def test_probable_duplicate_moves_record_to_duplicate_review(
 
 
 def test_possible_duplicate_is_reported_but_not_flagged(client, monkeypatch):
-    monkeypatch.setattr(
-        ingestion_api, "find_duplicates", lambda db, r: [POSSIBLE]
-    )
+    monkeypatch.setattr(ingestion_api, "find_duplicates", lambda db, r: [POSSIBLE])
 
     def _fail(db, i, s):  # pragma: no cover - must not be called
         raise AssertionError("possible matches must not change status")

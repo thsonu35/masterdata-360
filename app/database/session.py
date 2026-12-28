@@ -1,4 +1,3 @@
-
 from app.core.config import settings
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
@@ -11,9 +10,7 @@ DATABASE_URL = URL.create(
     host=settings.DATABASE_HOST,
     port=settings.DATABASE_PORT,
     database=settings.DATABASE_NAME,
-    query={
-        "sslmode": settings.DATABASE_SSLMODE
-    },
+    query={"sslmode": settings.DATABASE_SSLMODE},
 )
 
 engine = create_engine(
@@ -21,9 +18,7 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_size=5,
     max_overflow=2,
-    connect_args={
-        "options": "-c default_transaction_read_only=on"
-    },
+    connect_args={"options": "-c default_transaction_read_only=on"},
 )
 
 SessionLocal = sessionmaker(

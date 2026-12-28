@@ -43,9 +43,7 @@ class CustomerIngestion(Base):
         # Alembic autogenerate sees the same indexes the database has.
         Index("ix_customer_ingestion_source_system", "source_system"),
         Index("ix_customer_ingestion_quality_status", "quality_status"),
-        Index(
-            "ix_customer_ingestion_processing_status", "processing_status"
-        ),
+        Index("ix_customer_ingestion_processing_status", "processing_status"),
         {"schema": "mdm_staging"},
     )
 
@@ -55,16 +53,10 @@ class CustomerIngestion(Base):
         primary_key=True,
     )
 
-    source_system: Mapped[str] = mapped_column(
-        String(100), nullable=False
-    )
-    source_record_id: Mapped[str] = mapped_column(
-        String(100), nullable=False
-    )
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    raw_payload: Mapped[dict[str, Any]] = mapped_column(
-        JSONB, nullable=False
-    )
+    raw_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
     quality_status: Mapped[str] = mapped_column(
         String(20),
@@ -98,12 +90,8 @@ class CustomerIngestion(Base):
     # Steward review audit trail (migration 0002): who took the last
     # approval action, when, and the note/reason they gave. Null
     # until a steward submits, approves or rejects the record.
-    reviewed_by: Mapped[str | None] = mapped_column(
-        String(100), nullable=True
-    )
-    review_note: Mapped[str | None] = mapped_column(
-        String(1000), nullable=True
-    )
+    reviewed_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
