@@ -32,3 +32,27 @@ ignore = [
 
 [tool.ruff.format]
 quote-style = "double"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+omit = [
+    # Manual connectivity check run by hand against a real database;
+    # it is a script, not importable application code.
+    "app/database/test_connection.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+# Baseline measured 2026-12-27: 92% line coverage. The floor sits just
+# below it so a real regression fails CI without flaking on one line.
+fail_under = 90
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
+
+[tool.coverage.xml]
+output = "coverage.xml"
