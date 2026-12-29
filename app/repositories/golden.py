@@ -110,6 +110,56 @@ def list_golden_records(
     return items, total
 
 
+def get_golden_stats(db: Session) -> dict:
+    """Aggregate golden-record counts for the stats endpoint.
+
+    One aggregate query covers the total, identity coverage
+    (``with_email``/``with_phone``/``with_gst_number`` count
+    non-empty values), ``multi_source`` (records merged from more
+    than one staging ingestion -- where deduplication actually
+    happened) and ``total_promotions`` (summed ``version``). The
+    customer-type/city/country breakdowns are separate grouped
+    queries; records with no city/country are left out of those
+    two breakdowns rather than reported under a null key.
+    """
+
+    def counts_by(column) -> dict[str, int]:
+        rows = db.execute(
+            select(column, func.count())
+            .select_from(CustomerGoldenRecord)
+            .where(column.is_not(None), column != "")
+            .group_by(column)
+            .order_by(func.count().desc(), column)
+        ).all()
+        return {value: count for value, count in rows}
+
+    def present(column):
+        return func.count(case((column.is_not(None) & (column != ""), 1)))
+
+    lineage_length = func.jsonb_array_length(CustomerGoldenRecord.source_ingestion_ids)
+    row = db.execute(
+        select(
+            func.count().label("total"),
+            present(CustomerGoldenRecord.email).label("with_email"),
+            present(CustomerGoldenRecord.phone).label("with_phone"),
+            present(CustomerGoldenRecord.gst_number).label("with_gst_number"),
+            func.count(case((lineage_length > 1, 1))).label("multi_source"),
+            func.coalesce(func.sum(CustomerGoldenRecord.version), 0).label("total_promotions"),
+        ).select_from(CustomerGoldenRecord)
+    ).one()
+    return {
+        "total": row.total,
+        "by_customer_type": counts_by(CustomerGoldenRecord.customer_type),
+        "by_city": counts_by(CustomerGoldenRecord.city),
+        "by_country": counts_by(CustomerGoldenRecord.country),
+        "with_email": row.with_email,
+        "with_phone": row.with_phone,
+        "with_gst_number": row.with_gst_number,
+        "multi_source": row.multi_source,
+        "total_promotions": row.total_promotions,
+    }
+
+
 def upsert_golden_record(
     db: Session,
     *,
