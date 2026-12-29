@@ -250,3 +250,40 @@ class PromotionResponse(BaseModel):
     created: bool
     changed_fields: list[str] = Field(default_factory=list)
     version: int
+
+
+class GoldenRecordListResponse(BaseModel):
+    """One page of golden records from the list/search endpoint.
+
+    ``total`` counts the whole filtered result set, not just this
+    page, so a client can render page controls from
+    ``total``/``limit``/``offset`` alone -- the same contract as
+    :class:`CustomerIngestionListResponse`.
+    """
+
+    items: list[GoldenRecordResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class GoldenRecordStatsResponse(BaseModel):
+    """Aggregate view of the golden-record table.
+
+    Beyond the total and the customer-type/city/country
+    breakdowns, the ``with_*`` counts show identity coverage -- how
+    many golden records carry an email, phone or GSTIN -- and
+    ``multi_source`` counts records merged from more than one
+    staging ingestion, i.e. where deduplication actually happened.
+    ``total_promotions`` sums ``version`` across records.
+    """
+
+    total: int
+    by_customer_type: dict[str, int] = Field(default_factory=dict)
+    by_city: dict[str, int] = Field(default_factory=dict)
+    by_country: dict[str, int] = Field(default_factory=dict)
+    with_email: int = 0
+    with_phone: int = 0
+    with_gst_number: int = 0
+    multi_source: int = 0
+    total_promotions: int = 0
