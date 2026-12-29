@@ -297,6 +297,8 @@ already `approved` record — return `409`. See
 
 ```http
 POST /api/v1/ingestion/customers/{ingestion_id}/promote
+GET /api/v1/ingestion/golden-records?search=acme&customer_type=business&limit=20&offset=0
+GET /api/v1/ingestion/golden-records/stats
 GET /api/v1/ingestion/golden-records/{golden_record_id}
 ```
 
@@ -306,8 +308,13 @@ in place afterwards — returning the `golden_record_id`,
 `golden_key`, whether it was `created`, the `changed_fields` and the
 new `version`. Promoting a record that is not `approved` returns
 `409`; re-promoting the same record is safe and duplicates no
-lineage. The golden table lives in the `mdm_golden` schema created
-by migration `0003` (`alembic upgrade head`). See
+lineage. Golden records are read back through the list endpoint
+(free-text `search` across name/email/phone/city/country/GSTIN/
+golden key, exact `customer_type`/`city`/`country` filters,
+`sort=recent|name|version`, `{items, total, limit, offset}` paging)
+and the stats endpoint (totals, breakdowns, identity coverage and
+multi-source merges). The golden table lives in the `mdm_golden`
+schema created by migration `0003` (`alembic upgrade head`). See
 [docs/golden-record.md](docs/golden-record.md) for the key priority,
 survivorship rules and lineage, and
 [docs/architecture.md](docs/architecture.md) for how staging,

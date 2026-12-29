@@ -13,6 +13,8 @@ the **golden record**, stored in `mdm_golden.customer_golden_record`
 
 ```http
 POST /api/v1/ingestion/customers/{ingestion_id}/promote
+GET  /api/v1/ingestion/golden-records
+GET  /api/v1/ingestion/golden-records/stats
 GET  /api/v1/ingestion/golden-records/{golden_record_id}
 ```
 
@@ -41,6 +43,66 @@ and `false` when it merged into an existing one; `changed_fields`
 names the fields this promotion actually changed. The `GET`
 endpoint returns the full golden record, including lineage and
 field sources (below).
+
+## Reading golden records: list, search and stats
+
+Downstream systems and stewards read the golden table through
+three endpoints. All of them sit behind the same API-key guard as
+the rest of the ingestion API (see [security.md](security.md)).
+
+### List and search
+
+```http
+GET /api/v1/ingestion/golden-records?search=acme&customer_type=business&city=pune&sort=recent&limit=20&offset=0
+```
+
+Returns `{items, total, limit, offset}` -- the same page shape as
+the ingestion list -- where each item is a full golden record
+including lineage and field sources, and `total` counts the whole
+filtered set.
+
+- `search` (1-200 chars) is a case-insensitive substring match
+  across customer name, email, phone, city, country, GSTIN and
+  golden key: what a steward would type to find one customer.
+  `%` and `_` in the term are matched literally, not as
+  wildcards.
+- `customer_type` (`business` | `individual`), `city` and
+  `country` are exact-match filters; city/country compare
+  case-insensitively, so `pune` finds the canonical `Pune` stored
+  at ingestion.
+- `sort` is `recent` (most recently promoted/merged first, the
+  default), `name` (A-Z) or `version` (most promotions first).
+  Every order has the record ID as a tie-breaker, so paging is
+  stable between requests.
+- `limit` is 1-100 (default 20), `offset` starts at 0. Invalid
+  values are `422`.
+
+### Stats
+
+```http
+GET /api/v1/ingestion/golden-records/stats
+```
+
+```json
+{
+  "total": 3,
+  "by_customer_type": {"business": 2, "individual": 1},
+  "by_city": {"Pune": 2, "Mumbai": 1},
+  "by_country": {"India": 3},
+  "with_email": 3,
+  "with_phone": 2,
+  "with_gst_number": 1,
+  "multi_source": 1,
+  "total_promotions": 5
+}
+```
+
+Beyond the breakdowns (records with no city/country are omitted
+from those two, not reported under a null key), the `with_*`
+counts show identity coverage, `multi_source` counts records
+merged from more than one staging ingestion -- where
+deduplication actually happened -- and `total_promotions` sums
+`version` across all records.
 
 ## Which golden record? The golden key
 
