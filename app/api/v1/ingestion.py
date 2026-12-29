@@ -4,7 +4,7 @@ from typing import Literal
 from app.core.config import settings
 from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
-from app.repositories.golden import get_golden_record
+from app.repositories.golden import get_golden_record, list_golden_records
 from app.repositories.ingestion import (
     apply_approval_transition,
     get_customer_ingestion,
@@ -23,6 +23,7 @@ from app.schemas.ingestion import (
     CustomerIngestionRequest,
     CustomerIngestionResponse,
     DuplicateCheckResponse,
+    GoldenRecordListResponse,
     GoldenRecordResponse,
     IngestionStatsResponse,
     PromoteRequest,
@@ -419,6 +420,44 @@ def promote_customer(
         "changed_fields": result["changed_fields"],
         "version": record.version,
     }
+
+
+@router.get(
+    "/golden-records",
+    response_model=GoldenRecordListResponse,
+)
+def list_golden(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, min_length=1, max_length=200),
+    customer_type: Literal["business", "individual"] | None = None,
+    city: str | None = Query(default=None, min_length=1, max_length=100),
+    country: str | None = Query(default=None, min_length=1, max_length=100),
+    sort: Literal["recent", "name", "version"] = "recent",
+    db: Session = Depends(get_db),
+):
+    """List golden records, with free-text search and exact filters.
+
+    ``search`` matches a case-insensitive substring of the name,
+    email, phone, city, country, GSTIN or golden key -- what a
+    steward would type to find one customer. ``customer_type``,
+    ``city`` and ``country`` narrow further (city/country match
+    exactly but case-insensitively). ``sort`` is ``recent``
+    (most recently promoted/merged first, the default), ``name``
+    (A-Z) or ``version`` (most promotions first). ``total`` counts
+    the filtered set. See docs/golden-record.md.
+    """
+    items, total = list_golden_records(
+        db,
+        limit=limit,
+        offset=offset,
+        search=search,
+        customer_type=customer_type,
+        city=city,
+        country=country,
+        sort=sort,
+    )
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @router.get(
