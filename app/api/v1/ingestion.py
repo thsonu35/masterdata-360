@@ -4,7 +4,11 @@ from typing import Literal
 from app.core.config import settings
 from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
-from app.repositories.golden import get_golden_record, list_golden_records
+from app.repositories.golden import (
+    get_golden_record,
+    get_golden_stats,
+    list_golden_records,
+)
 from app.repositories.ingestion import (
     apply_approval_transition,
     get_customer_ingestion,
@@ -25,6 +29,7 @@ from app.schemas.ingestion import (
     DuplicateCheckResponse,
     GoldenRecordListResponse,
     GoldenRecordResponse,
+    GoldenRecordStatsResponse,
     IngestionStatsResponse,
     PromoteRequest,
     PromotionResponse,
@@ -458,6 +463,21 @@ def list_golden(
         sort=sort,
     )
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get(
+    "/golden-records/stats",
+    response_model=GoldenRecordStatsResponse,
+)
+def golden_stats(
+    db: Session = Depends(get_db),
+):
+    """Golden-record totals, breakdowns and identity coverage.
+
+    Defined before ``/golden-records/{golden_record_id}`` so the
+    literal ``stats`` segment is never parsed as a record ID.
+    """
+    return get_golden_stats(db)
 
 
 @router.get(
