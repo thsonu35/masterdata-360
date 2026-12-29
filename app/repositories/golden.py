@@ -8,9 +8,29 @@ promote at the same moment.
 """
 
 from app.models.golden import CustomerGoldenRecord
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+
+# Columns a free-text search looks at: the fields a steward would
+# type when hunting for one customer among the golden records.
+SEARCH_COLUMNS = (
+    CustomerGoldenRecord.customer_name,
+    CustomerGoldenRecord.email,
+    CustomerGoldenRecord.phone,
+    CustomerGoldenRecord.city,
+    CustomerGoldenRecord.country,
+    CustomerGoldenRecord.gst_number,
+    CustomerGoldenRecord.golden_key,
+)
+
+# Sort orders the list endpoint may offer. Every order ends with a
+# unique tie-breaker so pagination is stable between requests.
+SORT_ORDERS = {
+    "recent": (CustomerGoldenRecord.updated_at.desc(), CustomerGoldenRecord.id.desc()),
+    "name": (func.lower(CustomerGoldenRecord.customer_name), CustomerGoldenRecord.id),
+    "version": (CustomerGoldenRecord.version.desc(), CustomerGoldenRecord.id.desc()),
+}
 
 
 def get_golden_by_key(db: Session, golden_key: str) -> CustomerGoldenRecord | None:
@@ -25,6 +45,69 @@ def get_golden_record(db: Session, golden_record_id: int) -> CustomerGoldenRecor
     return db.execute(
         select(CustomerGoldenRecord).where(CustomerGoldenRecord.id == golden_record_id)
     ).scalar_one_or_none()
+
+
+def escape_like(term: str) -> str:
+    """Escape ``term`` for use inside a LIKE/ILIKE pattern.
+
+    Without this a steward searching for ``100%`` or ``a_b`` would
+    silently match far more than they typed: ``%`` and ``_`` are
+    wildcards, and the backslash is the escape character itself.
+    Pair with ``escape="\\"`` on the ``ilike`` call.
+    """
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def list_golden_records(
+    db: Session,
+    *,
+    limit: int = 20,
+    offset: int = 0,
+    search: str | None = None,
+    customer_type: str | None = None,
+    city: str | None = None,
+    country: str | None = None,
+    sort: str = "recent",
+) -> tuple[list[CustomerGoldenRecord], int]:
+    """List golden records with search, exact filters and paging.
+
+    ``search`` is a case-insensitive substring match across the
+    customer's name, email, phone, city, country, GSTIN and golden
+    key -- the fields a steward would type. ``customer_type`` is an
+    exact match; ``city``/``country`` match exactly but
+    case-insensitively, so ``pune`` finds the canonical ``Pune``
+    stored at ingestion. The same conditions apply to the total
+    count, so ``total`` always describes the filtered result set,
+    not the whole table. ``sort`` must be a key of
+    :data:`SORT_ORDERS`.
+    """
+    if sort not in SORT_ORDERS:
+        raise ValueError(f"unknown golden-record sort: {sort!r}")
+
+    conditions = []
+    if search is not None and search.strip():
+        pattern = f"%{escape_like(search.strip())}%"
+        conditions.append(or_(*(column.ilike(pattern, escape="\\") for column in SEARCH_COLUMNS)))
+    if customer_type is not None:
+        conditions.append(CustomerGoldenRecord.customer_type == customer_type)
+    if city is not None and city.strip():
+        conditions.append(func.lower(CustomerGoldenRecord.city) == city.strip().lower())
+    if country is not None and country.strip():
+        conditions.append(func.lower(CustomerGoldenRecord.country) == country.strip().lower())
+
+    total = db.execute(
+        select(func.count()).select_from(CustomerGoldenRecord).where(*conditions)
+    ).scalar_one()
+    items = list(
+        db.execute(
+            select(CustomerGoldenRecord)
+            .where(*conditions)
+            .order_by(*SORT_ORDERS[sort])
+            .limit(limit)
+            .offset(offset)
+        ).scalars()
+    )
+    return items, total
 
 
 def upsert_golden_record(
