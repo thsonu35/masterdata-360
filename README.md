@@ -299,6 +299,7 @@ already `approved` record — return `409`. See
 POST /api/v1/ingestion/customers/{ingestion_id}/promote
 GET /api/v1/ingestion/golden-records?search=acme&customer_type=business&limit=20&offset=0
 GET /api/v1/ingestion/golden-records/stats
+GET /api/v1/ingestion/golden-records/export?format=csv&city=pune
 GET /api/v1/ingestion/golden-records/{golden_record_id}
 ```
 
@@ -312,8 +313,11 @@ lineage. Golden records are read back through the list endpoint
 (free-text `search` across name/email/phone/city/country/GSTIN/
 golden key, exact `customer_type`/`city`/`country` filters,
 `sort=recent|name|version`, `{items, total, limit, offset}` paging)
-and the stats endpoint (totals, breakdowns, identity coverage and
-multi-source merges). The golden table lives in the `mdm_golden`
+the stats endpoint (totals, breakdowns, identity coverage and
+multi-source merges) and the export endpoint (the same filtered
+set as a CSV or JSON download, capped by
+`GOLDEN_EXPORT_MAX_RECORDS`, with `X-Export-*` headers reporting
+truncation). The golden table lives in the `mdm_golden`
 schema created by migration `0003` (`alembic upgrade head`). See
 [docs/golden-record.md](docs/golden-record.md) for the key priority,
 survivorship rules and lineage, and

@@ -44,10 +44,10 @@ names the fields this promotion actually changed. The `GET`
 endpoint returns the full golden record, including lineage and
 field sources (below).
 
-## Reading golden records: list, search and stats
+## Reading golden records: list, search, stats and export
 
 Downstream systems and stewards read the golden table through
-three endpoints. All of them sit behind the same API-key guard as
+four endpoints. All of them sit behind the same API-key guard as
 the rest of the ingestion API (see [security.md](security.md)).
 
 ### List and search
@@ -103,6 +103,45 @@ counts show identity coverage, `multi_source` counts records
 merged from more than one staging ingestion -- where
 deduplication actually happened -- and `total_promotions` sums
 `version` across all records.
+
+### Export (CSV / JSON download)
+
+```http
+GET /api/v1/ingestion/golden-records/export?format=csv&city=pune&sort=name
+GET /api/v1/ingestion/golden-records/export?format=json&customer_type=business
+```
+
+Downloads the filtered set as a file
+(`golden-records-YYYYMMDD-HHMMSS.csv` / `.json`, UTC) -- the way
+out of the API for a steward's spreadsheet or a downstream system
+that wants a snapshot. `format` is `csv` (the default) or `json`;
+`search`, `customer_type`, `city`, `country` and `sort` mean
+exactly what they mean on the list endpoint, so the file holds
+the set the steward was looking at. There is no paging: the file
+is capped at `GOLDEN_EXPORT_MAX_RECORDS` records (default 1000,
+configurable 1-10000), and the response headers report the
+outcome so truncation is never silent:
+
+- `X-Export-Count` -- records in the file.
+- `X-Export-Total` -- records matching the filters.
+- `X-Export-Truncated` -- `true` when the cap cut the file short;
+  narrow the filters (or raise the cap) and export again.
+
+Both formats carry the same columns in the same order: `id`,
+`golden_key`, `customer_name`, `email`, `phone`, `city`,
+`country`, `gst_number`, `customer_type`,
+`source_ingestion_ids`, `field_sources`, `version`,
+`promoted_by`, `created_at`, `updated_at` (timestamps ISO 8601,
+UTF-8). JSON keeps `source_ingestion_ids` as a list and
+`field_sources` as an object; CSV flattens lineage to a
+`;`-joined list (`1;2`) and field sources to a JSON string, and
+renders missing values as empty cells. CSV cells a spreadsheet
+would read as a formula (leading `=`, `+`, `-`, `@`, tab or
+carriage return) are prefixed with an apostrophe -- customer
+names are untrusted source-system input and must never become an
+executable formula. An empty result is a header-only CSV (or `[]`
+for JSON), not an error. Invalid `format`/`sort`/`customer_type`
+values are `422`.
 
 ## Which golden record? The golden key
 
