@@ -146,3 +146,28 @@ def test_stats_aggregates_coverage_lineage_and_breakdowns():
     # Breakdowns skip null/empty values instead of a null key.
     city_sql, _ = compiled(db.statements[2])
     assert "IS NOT NULL" in city_sql and "GROUP BY" in city_sql
+
+
+def test_export_query_caps_rows_and_counts_whole_filtered_set():
+    record = SimpleNamespace(id=10)
+    db = FakeSession([FakeResult(scalar=5000), FakeResult(items=[record])])
+    items, total = golden_repo.export_golden_records(db, max_records=1000, city="pune", sort="name")
+    assert (items, total) == ([record], 5000)
+
+    count_sql, _ = compiled(db.statements[0])
+    export_sql, export_params = compiled(db.statements[1])
+    # Same filter on count and rows; the cap is a LIMIT, no OFFSET.
+    assert "lower(mdm_golden.customer_golden_record.city)" in count_sql
+    assert "lower(mdm_golden.customer_golden_record.city)" in export_sql
+    assert "LIMIT" in export_sql and "OFFSET" not in export_sql
+    assert 1000 in export_params.values()
+    assert "lower(mdm_golden.customer_golden_record.customer_name)" in export_sql
+
+
+def test_export_unknown_sort_and_bad_cap_rejected_before_querying():
+    db = FakeSession([])
+    with pytest.raises(ValueError, match="unknown golden-record sort"):
+        golden_repo.export_golden_records(db, max_records=10, sort="newest")
+    with pytest.raises(ValueError, match="max_records"):
+        golden_repo.export_golden_records(db, max_records=0)
+    assert db.statements == []
