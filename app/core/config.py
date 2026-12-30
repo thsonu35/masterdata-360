@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     # See docs/bulk-ingestion.md.
     BULK_INGESTION_MAX_RECORDS: int = Field(default=100, ge=1, le=1000)
 
+    # Upper bound for one golden-record export file. The export is
+    # built in memory as a single CSV/JSON download, so the cap
+    # keeps response size and latency predictable; stewards narrow
+    # with the search/filters (the response headers report the
+    # filtered total and whether the file was truncated).
+    # See docs/golden-record.md.
+    GOLDEN_EXPORT_MAX_RECORDS: int = Field(default=1000, ge=1, le=10000)
+
     DATABASE_HOST: str
     DATABASE_PORT: int = 5432
     DATABASE_NAME: str

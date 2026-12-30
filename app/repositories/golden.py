@@ -130,6 +130,48 @@ def list_golden_records(
     return items, total
 
 
+def export_golden_records(
+    db: Session,
+    *,
+    max_records: int,
+    search: str | None = None,
+    customer_type: str | None = None,
+    city: str | None = None,
+    country: str | None = None,
+    sort: str = "recent",
+) -> tuple[list[CustomerGoldenRecord], int]:
+    """Fetch up to ``max_records`` golden records for export.
+
+    Same filters and sort orders as :func:`list_golden_records`
+    (via :func:`golden_filter_conditions`), but no paging: an
+    export is one file, so it is capped instead. Returns
+    ``(items, total)`` where ``total`` counts the whole filtered
+    set, letting the caller tell the steward when the file was
+    truncated at the cap rather than silently dropping records.
+    ``sort`` must be a key of :data:`SORT_ORDERS`.
+    """
+    if sort not in SORT_ORDERS:
+        raise ValueError(f"unknown golden-record sort: {sort!r}")
+    if max_records < 1:
+        raise ValueError("max_records must be at least 1")
+
+    conditions = golden_filter_conditions(
+        search=search, customer_type=customer_type, city=city, country=country
+    )
+    total = db.execute(
+        select(func.count()).select_from(CustomerGoldenRecord).where(*conditions)
+    ).scalar_one()
+    items = list(
+        db.execute(
+            select(CustomerGoldenRecord)
+            .where(*conditions)
+            .order_by(*SORT_ORDERS[sort])
+            .limit(max_records)
+        ).scalars()
+    )
+    return items, total
+
+
 def get_golden_stats(db: Session) -> dict:
     """Aggregate golden-record counts for the stats endpoint.
 
