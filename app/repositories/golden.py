@@ -58,6 +58,38 @@ def escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def golden_filter_conditions(
+    *,
+    search: str | None = None,
+    customer_type: str | None = None,
+    city: str | None = None,
+    country: str | None = None,
+) -> list:
+    """WHERE conditions shared by the list and export queries.
+
+    ``search`` is a case-insensitive substring match across the
+    customer's name, email, phone, city, country, GSTIN and golden
+    key -- the fields a steward would type. ``customer_type`` is an
+    exact match; ``city``/``country`` match exactly but
+    case-insensitively, so ``pune`` finds the canonical ``Pune``
+    stored at ingestion. Blank values are ignored, so an empty
+    filter never silently narrows the result to nothing. Keeping
+    this in one place guarantees an export contains exactly the
+    set the list endpoint shows for the same parameters.
+    """
+    conditions = []
+    if search is not None and search.strip():
+        pattern = f"%{escape_like(search.strip())}%"
+        conditions.append(or_(*(column.ilike(pattern, escape="\\") for column in SEARCH_COLUMNS)))
+    if customer_type is not None:
+        conditions.append(CustomerGoldenRecord.customer_type == customer_type)
+    if city is not None and city.strip():
+        conditions.append(func.lower(CustomerGoldenRecord.city) == city.strip().lower())
+    if country is not None and country.strip():
+        conditions.append(func.lower(CustomerGoldenRecord.country) == country.strip().lower())
+    return conditions
+
+
 def list_golden_records(
     db: Session,
     *,
@@ -71,29 +103,17 @@ def list_golden_records(
 ) -> tuple[list[CustomerGoldenRecord], int]:
     """List golden records with search, exact filters and paging.
 
-    ``search`` is a case-insensitive substring match across the
-    customer's name, email, phone, city, country, GSTIN and golden
-    key -- the fields a steward would type. ``customer_type`` is an
-    exact match; ``city``/``country`` match exactly but
-    case-insensitively, so ``pune`` finds the canonical ``Pune``
-    stored at ingestion. The same conditions apply to the total
-    count, so ``total`` always describes the filtered result set,
-    not the whole table. ``sort`` must be a key of
-    :data:`SORT_ORDERS`.
+    Filters follow :func:`golden_filter_conditions`. The same
+    conditions apply to the total count, so ``total`` always
+    describes the filtered result set, not the whole table.
+    ``sort`` must be a key of :data:`SORT_ORDERS`.
     """
     if sort not in SORT_ORDERS:
         raise ValueError(f"unknown golden-record sort: {sort!r}")
 
-    conditions = []
-    if search is not None and search.strip():
-        pattern = f"%{escape_like(search.strip())}%"
-        conditions.append(or_(*(column.ilike(pattern, escape="\\") for column in SEARCH_COLUMNS)))
-    if customer_type is not None:
-        conditions.append(CustomerGoldenRecord.customer_type == customer_type)
-    if city is not None and city.strip():
-        conditions.append(func.lower(CustomerGoldenRecord.city) == city.strip().lower())
-    if country is not None and country.strip():
-        conditions.append(func.lower(CustomerGoldenRecord.country) == country.strip().lower())
+    conditions = golden_filter_conditions(
+        search=search, customer_type=customer_type, city=city, country=country
+    )
 
     total = db.execute(
         select(func.count()).select_from(CustomerGoldenRecord).where(*conditions)
