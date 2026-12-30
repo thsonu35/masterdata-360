@@ -1,10 +1,12 @@
 import logging
+from datetime import UTC, datetime
 from typing import Literal
 
 from app.core.config import settings
 from app.core.security import require_api_key, require_source_match
 from app.database.dependencies import get_db, get_write_db
 from app.repositories.golden import (
+    export_golden_records,
     get_golden_record,
     get_golden_stats,
     list_golden_records,
@@ -43,9 +45,10 @@ from app.services.approval import (
 from app.services.bulk import BulkTooLargeError, process_bulk_ingestion
 from app.services.duplicates import find_duplicates
 from app.services.golden import PromotionNotAllowedError
+from app.services.golden_export import records_to_csv, records_to_json
 from app.services.ingestion import validate_customer_data
 from app.services.promotion import promote_ingestion
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -463,6 +466,61 @@ def list_golden(
         sort=sort,
     )
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/golden-records/export")
+def export_golden(
+    format: Literal["csv", "json"] = "csv",
+    search: str | None = Query(default=None, min_length=1, max_length=200),
+    customer_type: Literal["business", "individual"] | None = None,
+    city: str | None = Query(default=None, min_length=1, max_length=100),
+    country: str | None = Query(default=None, min_length=1, max_length=100),
+    sort: Literal["recent", "name", "version"] = "recent",
+    db: Session = Depends(get_db),
+):
+    """Download golden records as a CSV or JSON file.
+
+    Takes the same ``search``/filters/``sort`` as the list
+    endpoint, so the file contains exactly the set the steward
+    was looking at. The file is capped at
+    ``GOLDEN_EXPORT_MAX_RECORDS`` records; ``X-Export-Count``,
+    ``X-Export-Total`` and ``X-Export-Truncated`` headers say how
+    many records the file holds, how many matched, and whether
+    the cap cut it short. Defined before
+    ``/golden-records/{golden_record_id}`` so the literal
+    ``export`` segment is never parsed as a record ID.
+    See docs/golden-record.md.
+    """
+    items, total = export_golden_records(
+        db,
+        max_records=settings.GOLDEN_EXPORT_MAX_RECORDS,
+        search=search,
+        customer_type=customer_type,
+        city=city,
+        country=country,
+        sort=sort,
+    )
+    if format == "json":
+        content, media_type = records_to_json(items), "application/json"
+    else:
+        content, media_type = records_to_csv(items), "text/csv"
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    logger.info(
+        "golden-record export: format=%s count=%d total=%d",
+        format,
+        len(items),
+        total,
+    )
+    return Response(
+        content=content,
+        media_type=f"{media_type}; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="golden-records-{stamp}.{format}"',
+            "X-Export-Count": str(len(items)),
+            "X-Export-Total": str(total),
+            "X-Export-Truncated": "true" if total > len(items) else "false",
+        },
+    )
 
 
 @router.get(
