@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from app.services.data_quality import normalize_city, normalize_customer_name
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -287,3 +287,58 @@ class GoldenRecordStatsResponse(BaseModel):
     with_gst_number: int = 0
     multi_source: int = 0
     total_promotions: int = 0
+
+
+class BulkPromoteRequest(PromoteRequest):
+    """A batch of approved records to promote in one request.
+
+    ``ingestion_ids`` are promoted in the order given, each
+    independently: one missing or unapproved record never blocks
+    the rest, and an ID repeated in the same batch is promoted
+    only once (later occurrences come back as ``duplicate``).
+    ``promoted_by`` is inherited from :class:`PromoteRequest` so
+    every promotion in the batch stays attributable.
+    """
+
+    ingestion_ids: list[Annotated[int, Field(gt=0)]] = Field(min_length=1)
+
+
+class BulkPromotionResult(BaseModel):
+    """Outcome of one record in a bulk promotion, by batch position.
+
+    ``status`` is ``promoted`` (with the golden-record fields
+    filled in, mirroring :class:`PromotionResponse`),
+    ``not_found``, ``not_approved`` (``processing_status`` names
+    the record's current status), ``duplicate`` (the ID already
+    appeared earlier in this batch) or ``failed`` (a database
+    error on that record alone). Non-promoted results carry a
+    human-readable ``error``.
+    """
+
+    index: int
+    ingestion_id: int
+    status: Literal["promoted", "not_found", "not_approved", "duplicate", "failed"]
+    processing_status: str | None = None
+    golden_record_id: int | None = None
+    golden_key: str | None = None
+    created: bool | None = None
+    changed_fields: list[str] = Field(default_factory=list)
+    version: int | None = None
+    error: str | None = None
+
+
+class BulkPromotionResponse(BaseModel):
+    """Per-record results plus summary counts for a bulk promotion.
+
+    The counts always add up: ``promoted + not_found +
+    not_approved + duplicate + failed == total == len(results)``,
+    the same contract as :class:`BulkIngestionResponse`.
+    """
+
+    total: int
+    promoted: int
+    not_found: int
+    not_approved: int
+    duplicate: int
+    failed: int
+    results: list[BulkPromotionResult] = Field(default_factory=list)
