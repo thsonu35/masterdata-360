@@ -24,6 +24,8 @@ from app.schemas.ingestion import (
     ApprovalResponse,
     BulkIngestionRequest,
     BulkIngestionResponse,
+    BulkPromoteRequest,
+    BulkPromotionResponse,
     CustomerIngestionDetail,
     CustomerIngestionListResponse,
     CustomerIngestionRequest,
@@ -43,6 +45,10 @@ from app.services.approval import (
     validate_transition,
 )
 from app.services.bulk import BulkTooLargeError, process_bulk_ingestion
+from app.services.bulk_promotion import (
+    BulkPromotionTooLargeError,
+    process_bulk_promotion,
+)
 from app.services.duplicates import find_duplicates
 from app.services.golden import PromotionNotAllowedError
 from app.services.golden_export import records_to_csv, records_to_json
@@ -428,6 +434,39 @@ def promote_customer(
         "changed_fields": result["changed_fields"],
         "version": record.version,
     }
+
+
+@router.post(
+    "/customers/promote-bulk",
+    response_model=BulkPromotionResponse,
+)
+def promote_customers_bulk(
+    request: BulkPromoteRequest,
+    db: Session = Depends(get_write_db),
+):
+    """Promote a batch of approved records with per-record results.
+
+    Not all-or-nothing: approved records are promoted even when
+    others in the batch are missing or not approved yet, and an
+    ID repeated in the batch is promoted only once. The batch
+    size is capped by ``BULK_PROMOTION_MAX_RECORDS``; an
+    oversized batch is refused whole with 413 before anything
+    is written. Always answers 200 for a processed batch --
+    inspect the summary counts and per-record results.
+    See docs/golden-record.md.
+    """
+    try:
+        return process_bulk_promotion(
+            db,
+            request.ingestion_ids,
+            promoted_by=request.promoted_by,
+            max_records=settings.BULK_PROMOTION_MAX_RECORDS,
+        )
+    except BulkPromotionTooLargeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get(
