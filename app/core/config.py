@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     # See docs/golden-record.md.
     GOLDEN_EXPORT_MAX_RECORDS: int = Field(default=1000, ge=1, le=10000)
 
+    # Upper bound for one bulk-promotion request. Each record is
+    # looked up, merged and upserted individually, so the cap
+    # keeps a single request's latency and transaction count
+    # predictable; larger approval queues should send several
+    # batches. See docs/golden-record.md.
+    BULK_PROMOTION_MAX_RECORDS: int = Field(default=100, ge=1, le=1000)
+
     DATABASE_HOST: str
     DATABASE_PORT: int = 5432
     DATABASE_NAME: str
