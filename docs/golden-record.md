@@ -6,15 +6,18 @@ the **golden record**, stored in `mdm_golden.customer_golden_record`
 (created by Alembic migration `0003`; run `alembic upgrade head` --
 `db/init.sql` only creates the staging schema). The rules live in
 `app/services/golden.py` (pure logic), orchestration in
-`app/services/promotion.py`, persistence in
+`app/services/promotion.py` (bulk batches in
+`app/services/bulk_promotion.py`), persistence in
 `app/repositories/golden.py`.
 
 ## Endpoints
 
 ```http
 POST /api/v1/ingestion/customers/{ingestion_id}/promote
+POST /api/v1/ingestion/customers/promote-bulk
 GET  /api/v1/ingestion/golden-records
 GET  /api/v1/ingestion/golden-records/stats
+GET  /api/v1/ingestion/golden-records/export
 GET  /api/v1/ingestion/golden-records/{golden_record_id}
 ```
 
@@ -43,6 +46,67 @@ and `false` when it merged into an existing one; `changed_fields`
 names the fields this promotion actually changed. The `GET`
 endpoint returns the full golden record, including lineage and
 field sources (below).
+
+## Bulk promotion
+
+After a steward approves a queue of records, they can be promoted
+in one request instead of one call per record:
+
+```http
+POST /api/v1/ingestion/customers/promote-bulk
+```
+
+```json
+{ "ingestion_ids": [42, 43, 44], "promoted_by": "sonu" }
+```
+
+Like bulk ingestion, a batch is **not all-or-nothing**: IDs are
+promoted independently, in the order given, and the response
+carries a result per ID plus summary counts that always add up
+to `total`:
+
+```json
+{
+  "total": 3,
+  "promoted": 1,
+  "not_found": 1,
+  "not_approved": 1,
+  "duplicate": 0,
+  "failed": 0,
+  "results": [
+    { "index": 0, "ingestion_id": 42, "status": "promoted",
+      "golden_record_id": 7, "golden_key": "gst:27AAPFU0939F1ZV",
+      "created": true, "changed_fields": ["city"], "version": 1 },
+    { "index": 1, "ingestion_id": 43, "status": "not_found",
+      "error": "Customer ingestion not found" },
+    { "index": 2, "ingestion_id": 44, "status": "not_approved",
+      "processing_status": "validated",
+      "error": "cannot promote a record in status 'validated'; only 'approved' records can be promoted to a golden record" }
+  ]
+}
+```
+
+Per-record statuses:
+
+- `promoted` -- merged into its golden record; the result
+  carries the same `golden_record_id` / `golden_key` /
+  `created` / `changed_fields` / `version` as single promotion.
+- `not_found` -- no ingestion with that ID.
+- `not_approved` -- the record exists but is not `approved`;
+  `processing_status` names its current status.
+- `duplicate` -- the ID already appeared earlier in this batch.
+  It is promoted only once, so a repeated ID cannot bump a
+  golden record's `version` twice for one steward action.
+- `failed` -- a database error on that record alone; the rest
+  of the batch still runs.
+
+A processed batch always answers `200` -- inspect the counts
+and results, fix the named records, and re-send just those
+(re-promoting is idempotent, so re-sending the whole batch is
+also safe). The batch is capped at `BULK_PROMOTION_MAX_RECORDS`
+records (default 100, configurable 1-1000); an oversized batch
+is refused whole with `413` before anything is written, and an
+empty list or a non-positive ID is a `422`.
 
 ## Reading golden records: list, search, stats and export
 

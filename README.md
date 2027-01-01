@@ -154,7 +154,9 @@ cp .env.example .env
 | `DATABASE_PASSWORD` | Database password                        |
 | `DATABASE_SSLMODE`  | SSL mode, e.g. `require` or `prefer`     |
 | `API_KEYS`          | `source_system:key` pairs, comma-separated (see [docs/security.md](docs/security.md)) |
-| `BULK_INGESTION_MAX_RECORDS` | Max records per bulk request, 1–1000 (default `100`) |
+| `BULK_INGESTION_MAX_RECORDS` | Max records per bulk-ingestion request, 1–1000 (default `100`) |
+| `BULK_PROMOTION_MAX_RECORDS` | Max records per bulk-promotion request, 1–1000 (default `100`) |
+| `GOLDEN_EXPORT_MAX_RECORDS` | Max records per golden-record export file, 1–10000 (default `1000`) |
 
 The staging table is expected at `mdm_staging.customer_ingestion` with a
 unique constraint named `uq_customer_source_record` on
@@ -297,6 +299,7 @@ already `approved` record — return `409`. See
 
 ```http
 POST /api/v1/ingestion/customers/{ingestion_id}/promote
+POST /api/v1/ingestion/customers/promote-bulk
 GET /api/v1/ingestion/golden-records?search=acme&customer_type=business&limit=20&offset=0
 GET /api/v1/ingestion/golden-records/stats
 GET /api/v1/ingestion/golden-records/export?format=csv&city=pune
@@ -309,7 +312,12 @@ in place afterwards — returning the `golden_record_id`,
 `golden_key`, whether it was `created`, the `changed_fields` and the
 new `version`. Promoting a record that is not `approved` returns
 `409`; re-promoting the same record is safe and duplicates no
-lineage. Golden records are read back through the list endpoint
+lineage. A queue of approved records can be promoted in one
+`promote-bulk` call (`{"ingestion_ids": [...], "promoted_by":
+"..."}`): each ID gets its own result (`promoted`, `not_found`,
+`not_approved`, `duplicate`, `failed`) with summary counts, one
+bad record never blocks the rest, and batches over
+`BULK_PROMOTION_MAX_RECORDS` are refused whole with `413`. Golden records are read back through the list endpoint
 (free-text `search` across name/email/phone/city/country/GSTIN/
 golden key, exact `customer_type`/`city`/`country` filters,
 `sort=recent|name|version`, `{items, total, limit, offset}` paging)
