@@ -342,3 +342,67 @@ class BulkPromotionResponse(BaseModel):
     duplicate: int
     failed: int
     results: list[BulkPromotionResult] = Field(default_factory=list)
+
+
+class TimelineSourceIngestion(BaseModel):
+    """One staging record that contributed to a golden record.
+
+    ``position`` is the record's place in the golden record's
+    lineage (1 = first contributor), ``supplied_fields`` names the
+    golden fields whose current value came from this ingestion
+    (the reverse of ``field_sources``), and ``found`` is False
+    when the lineage names an ingestion that no longer exists --
+    reported, never silently dropped, so a steward sees the gap.
+    """
+
+    ingestion_id: int
+    position: int
+    found: bool = True
+    source_system: str | None = None
+    source_record_id: str | None = None
+    processing_status: str | None = None
+    quality_status: str | None = None
+    supplied_fields: list[str] = Field(default_factory=list)
+    reviewed_by: str | None = None
+    review_note: str | None = None
+    received_at: datetime | None = None
+    reviewed_at: datetime | None = None
+
+
+class TimelineEvent(BaseModel):
+    """One dated moment in a golden record's history.
+
+    ``event_type`` is ``ingestion_received``,
+    ``ingestion_reviewed``, ``golden_created`` or
+    ``golden_updated``; ``actor`` is the steward/source system
+    where known. Events are derived only from timestamps the
+    system actually stores -- no per-promotion history is
+    invented beyond ``golden_created``/``golden_updated``.
+    """
+
+    event_type: Literal[
+        "ingestion_received",
+        "ingestion_reviewed",
+        "golden_created",
+        "golden_updated",
+    ]
+    occurred_at: datetime
+    ingestion_id: int | None = None
+    actor: str | None = None
+    detail: str
+
+
+class GoldenTimelineResponse(BaseModel):
+    """Lineage detail for one golden record: sources plus events.
+
+    ``sources`` follows lineage order (contribution order);
+    ``events`` is chronological. ``source_count`` counts lineage
+    entries, ``missing_source_count`` those whose staging record
+    could not be found.
+    """
+
+    golden_record: GoldenRecordResponse
+    sources: list[TimelineSourceIngestion] = Field(default_factory=list)
+    events: list[TimelineEvent] = Field(default_factory=list)
+    source_count: int = 0
+    missing_source_count: int = 0
