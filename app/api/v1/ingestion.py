@@ -14,6 +14,7 @@ from app.repositories.golden import (
 from app.repositories.ingestion import (
     apply_approval_transition,
     get_customer_ingestion,
+    get_customer_ingestions_by_ids,
     get_ingestion_stats,
     list_customer_ingestions,
     save_customer_ingestion,
@@ -34,6 +35,7 @@ from app.schemas.ingestion import (
     GoldenRecordListResponse,
     GoldenRecordResponse,
     GoldenRecordStatsResponse,
+    GoldenTimelineResponse,
     IngestionStatsResponse,
     PromoteRequest,
     PromotionResponse,
@@ -54,6 +56,7 @@ from app.services.golden import PromotionNotAllowedError
 from app.services.golden_export import records_to_csv, records_to_json
 from app.services.ingestion import validate_customer_data
 from app.services.promotion import promote_ingestion
+from app.services.timeline import build_timeline
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -593,3 +596,32 @@ def get_golden(
             detail="Golden record not found",
         )
     return record
+
+
+@router.get(
+    "/golden-records/{golden_record_id}/timeline",
+    response_model=GoldenTimelineResponse,
+)
+def golden_timeline(
+    golden_record_id: int,
+    db: Session = Depends(get_db),
+):
+    """Lineage detail for one golden record: sources plus events.
+
+    Joins the golden record back to every staging ingestion in
+    its lineage (contribution order, with the fields each source
+    currently supplies) and derives a chronological event list
+    from stored timestamps. A lineage ID whose staging record is
+    gone is reported with ``found=false``, never dropped.
+    See docs/golden-record.md.
+    """
+    record = get_golden_record(db, golden_record_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Golden record not found",
+        )
+    ingestions = get_customer_ingestions_by_ids(
+        db, list(record.source_ingestion_ids or [])
+    )
+    return build_timeline(record, ingestions)
