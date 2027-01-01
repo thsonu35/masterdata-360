@@ -228,3 +228,25 @@ def apply_approval_transition(
     # expire_on_commit may leave the identity map stale; re-read.
     db.expire_all()
     return get_customer_ingestion(db, ingestion_id)
+
+
+def get_customer_ingestions_by_ids(
+    db: Session, ingestion_ids: list[int]
+) -> list[CustomerIngestion]:
+    """Fetch ingestions by ID, in the order the IDs were given.
+
+    Used for golden-record lineage, where order is contribution
+    order and must survive the round trip -- a plain ``IN`` query
+    returns rows in database order, so results are re-ordered in
+    Python. IDs with no matching row are skipped (the caller
+    reports them as missing); a repeated ID is returned once, at
+    its first position. An empty input never touches the database.
+    """
+    unique_ids = list(dict.fromkeys(ingestion_ids))
+    if not unique_ids:
+        return []
+    rows = db.execute(
+        select(CustomerIngestion).where(CustomerIngestion.id.in_(unique_ids))
+    ).scalars()
+    by_id = {row.id: row for row in rows}
+    return [by_id[i] for i in unique_ids if i in by_id]
