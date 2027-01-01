@@ -304,6 +304,7 @@ GET /api/v1/ingestion/golden-records?search=acme&customer_type=business&limit=20
 GET /api/v1/ingestion/golden-records/stats
 GET /api/v1/ingestion/golden-records/export?format=csv&city=pune
 GET /api/v1/ingestion/golden-records/{golden_record_id}
+GET /api/v1/ingestion/golden-records/{golden_record_id}/timeline
 ```
 
 Promotion takes `{"promoted_by": "..."}` and merges an `approved`
@@ -322,7 +323,9 @@ bad record never blocks the rest, and batches over
 golden key, exact `customer_type`/`city`/`country` filters,
 `sort=recent|name|version`, `{items, total, limit, offset}` paging)
 the stats endpoint (totals, breakdowns, identity coverage and
-multi-source merges) and the export endpoint (the same filtered
+multi-source merges), the timeline endpoint (lineage sources in
+contribution order with the fields each supplied, plus a
+chronological event list) and the export endpoint (the same filtered
 set as a CSV or JSON download, capped by
 `GOLDEN_EXPORT_MAX_RECORDS`, with `X-Export-*` headers reporting
 truncation). The golden table lives in the `mdm_golden`

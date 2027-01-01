@@ -257,6 +257,29 @@ Two columns keep the golden record auditable:
 `version` counts promotions applied (1 on creation, +1 per later
 promotion), and `promoted_by` records the most recent promoter.
 
+## Customer timeline
+
+`GET /api/v1/ingestion/golden-records/{golden_record_id}/timeline`
+joins a golden record back to its source ingestions for audit:
+
+- `golden_record` -- the record itself, as the detail endpoint
+  returns it.
+- `sources` -- every lineage entry in contribution order
+  (`position` 1 = first), with source system/record ID, quality
+  and processing status, review audit fields, and
+  `supplied_fields`: the golden fields whose current value came
+  from that ingestion. A lineage ID whose staging record no
+  longer exists is returned with `found: false` (and counted in
+  `missing_source_count`), never silently dropped.
+- `events` -- chronological history derived only from stored
+  timestamps: `ingestion_received`, `ingestion_reviewed`,
+  `golden_created` and, once a later promotion has merged in,
+  `golden_updated`. Individual promotions are not separately
+  timestamped, so no per-promotion events are invented.
+- `source_count` / `missing_source_count` summarise the lineage.
+
+Unknown golden-record IDs return `404`.
+
 ## Idempotency
 
 Re-promoting the same ingestion is safe -- a steward retrying after
