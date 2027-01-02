@@ -67,11 +67,11 @@ def test_offline_downgrade_sql_drops_staging_schema(alembic_config, capsys):
         assert f"DROP INDEX mdm_staging.{index}" in sql
 
 
-def test_head_is_golden_record_revision(alembic_config):
+def test_head_is_golden_search_index_revision(alembic_config):
     script = ScriptDirectory.from_config(alembic_config)
-    assert script.get_heads() == ["0003"]
-    revision = script.get_revision("0003")
-    assert revision.down_revision == "0002"
+    assert script.get_heads() == ["0004"]
+    revision = script.get_revision("0004")
+    assert revision.down_revision == "0003"
 
 
 def test_offline_upgrade_sql_adds_review_columns(alembic_config, capsys):
