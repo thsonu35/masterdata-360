@@ -110,3 +110,69 @@ def test_offline_downgrade_sql_drops_golden_schema(alembic_config, capsys):
 
     assert "DROP TABLE mdm_golden.customer_golden_record" in sql
     assert "DROP SCHEMA IF EXISTS mdm_golden" in sql
+
+
+TRIGRAM_INDEXES = (
+    "ix_golden_record_name_trgm",
+    "ix_golden_record_email_trgm",
+    "ix_golden_record_phone_trgm",
+    "ix_golden_record_city_trgm",
+    "ix_golden_record_country_trgm",
+    "ix_golden_record_gst_number_trgm",
+    "ix_golden_record_golden_key_trgm",
+)
+
+FILTER_SORT_INDEXES = (
+    "ix_golden_record_city_lower",
+    "ix_golden_record_country_lower",
+    "ix_golden_record_recent",
+    "ix_golden_record_name_lower",
+    "ix_golden_record_version",
+)
+
+
+def test_offline_upgrade_sql_adds_trigram_search_indexes(alembic_config, capsys):
+    command.upgrade(alembic_config, "0003:0004", sql=True)
+    sql = capsys.readouterr().out
+
+    assert "CREATE EXTENSION IF NOT EXISTS pg_trgm" in sql
+    for index in TRIGRAM_INDEXES:
+        assert f"CREATE INDEX {index} ON mdm_golden.customer_golden_record" in sql
+    assert sql.count("USING gin") == len(TRIGRAM_INDEXES)
+    assert sql.count("gin_trgm_ops") == len(TRIGRAM_INDEXES)
+
+
+def test_offline_downgrade_sql_drops_trigram_indexes_keeps_extension(
+    alembic_config, capsys
+):
+    command.downgrade(alembic_config, "0004:0003", sql=True)
+    sql = capsys.readouterr().out
+
+    for index in TRIGRAM_INDEXES:
+        assert f"DROP INDEX mdm_golden.{index}" in sql
+    # The extension is database-wide and may be in use elsewhere
+    # by now, so the downgrade must not drop it.
+    assert "DROP EXTENSION" not in sql
+
+
+def test_offline_upgrade_sql_adds_filter_sort_indexes(alembic_config, capsys):
+    command.upgrade(alembic_config, "0004:0005", sql=True)
+    sql = capsys.readouterr().out
+
+    for index in FILTER_SORT_INDEXES:
+        assert f"CREATE INDEX {index} ON mdm_golden.customer_golden_record" in sql
+    # Expression indexes must match the lower(...) the repository
+    # queries, and sort indexes the ORDER BY direction.
+    assert "(lower(city))" in sql
+    assert "(lower(country))" in sql
+    assert "(updated_at DESC, id DESC)" in sql
+    assert "(lower(customer_name), id)" in sql
+    assert "(version DESC, id DESC)" in sql
+
+
+def test_offline_downgrade_sql_drops_filter_sort_indexes(alembic_config, capsys):
+    command.downgrade(alembic_config, "0005:0004", sql=True)
+    sql = capsys.readouterr().out
+
+    for index in FILTER_SORT_INDEXES:
+        assert f"DROP INDEX mdm_golden.{index}" in sql
