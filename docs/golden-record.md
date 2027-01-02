@@ -141,6 +141,48 @@ filtered set.
 - `limit` is 1-100 (default 20), `offset` starts at 0. Invalid
   values are `422`.
 
+### Search performance
+
+Substring search is the expensive shape: `ILIKE '%term%'` has a
+leading wildcard, so an ordinary B-tree index cannot narrow it
+down and every search would scan the whole golden table.
+Migrations `0004` and `0005` index the read paths instead:
+
+- `0004` enables the `pg_trgm` extension and adds a GIN trigram
+  index (`gin_trgm_ops`) per searched column -- name, email,
+  phone, city, country, GSTIN and golden key. PostgreSQL pulls
+  trigrams out of the term, finds candidate rows through the
+  indexes (bitmap-OR across the columns), then rechecks the
+  `ILIKE` itself, so results are identical, just found faster.
+  Terms shorter than three characters produce no trigrams and
+  may still scan; that is expected, not a broken index.
+- `0005` adds B-tree indexes for the rest of the query:
+  expression indexes on `lower(city)` / `lower(country)` for the
+  exact filters, and one index per sort order (`recent`, `name`,
+  `version`) in the same column order and direction, ID
+  tie-breaker included, so the first page is read in order
+  rather than sorted from the whole filtered set. There is
+  deliberately no `customer_type` index: with two values the
+  planner would rarely pick it.
+
+The trade-off is write cost: every promotion maintains these
+indexes, so the golden table trades a little write time for
+search that stays fast as it grows. On a small table the planner
+may still choose a sequential scan -- that is it being right,
+not the indexes failing. To check a real query:
+
+```sql
+EXPLAIN ANALYZE
+SELECT * FROM mdm_golden.customer_golden_record
+WHERE customer_name ILIKE '%acme%';
+```
+
+Look for a bitmap index scan on `ix_golden_record_name_trgm`
+once the table is large enough for the planner to prefer it.
+Creating the indexes on an already-large table takes a lock for
+the build; run `alembic upgrade head` in a quiet window (see
+[migrations.md](migrations.md)).
+
 ### Stats
 
 ```http
