@@ -95,6 +95,30 @@ class CustomerGoldenRecord(Base):
             postgresql_using="gin",
             postgresql_ops={"golden_key": "gin_trgm_ops"},
         ),
+        # B-tree indexes for the exact filters and sort orders
+        # (migration 0005). City/country are matched as
+        # lower(column), so the indexes are on that expression;
+        # the sort indexes mirror SORT_ORDERS in
+        # app/repositories/golden.py, id tie-breaker included.
+        # No customer_type index: two values, rarely chosen by
+        # the planner, still paid for on every promotion.
+        Index("ix_golden_record_city_lower", text("lower(city)")),
+        Index("ix_golden_record_country_lower", text("lower(country)")),
+        Index(
+            "ix_golden_record_recent",
+            text("updated_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_golden_record_name_lower",
+            text("lower(customer_name)"),
+            text("id"),
+        ),
+        Index(
+            "ix_golden_record_version",
+            text("version DESC"),
+            text("id DESC"),
+        ),
         {"schema": "mdm_golden"},
     )
 
