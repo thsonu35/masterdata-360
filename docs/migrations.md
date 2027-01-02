@@ -79,6 +79,31 @@ run `alembic upgrade head`.
 4. Apply it locally with `alembic upgrade head`, run `pytest`, and
    commit the model change and the revision together.
 
+## Revisions so far
+
+- `0001` -- baseline: `mdm_staging.customer_ingestion` (identical
+  to `db/init.sql`).
+- `0002` -- review columns (`reviewed_by`, `review_note`,
+  `reviewed_at`) for the approval workflow.
+- `0003` -- `mdm_golden.customer_golden_record`, the golden-record
+  table in its own schema.
+- `0004` -- `pg_trgm` extension plus a GIN trigram index per
+  golden-record search column (substring `ILIKE` search).
+- `0005` -- B-tree indexes for the golden-record city/country
+  filters and the three list sort orders.
+
+One operational note on `0004`: `CREATE EXTENSION` needs a
+privileged role on some managed PostgreSQL services. If the
+upgrade fails there, have an admin run
+`CREATE EXTENSION IF NOT EXISTS pg_trgm;` once, then re-run
+`alembic upgrade head` -- the revision itself is unchanged
+because it also uses `IF NOT EXISTS`. Downgrading past `0004`
+drops the trigram indexes but leaves the extension installed on
+purpose: it is database-wide and other objects may use it.
+Building the `0004`/`0005` indexes on an already-large golden
+table locks writes for the build, so apply them in a quiet
+window.
+
 Notes:
 
 - Tables live in the `mdm_staging` schema, so `env.py` enables

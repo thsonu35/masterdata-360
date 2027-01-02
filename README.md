@@ -52,7 +52,8 @@ upstream system are safe and idempotent.
 - **Docker stack** — `docker compose up --build` runs the API and
   PostgreSQL together and creates the staging schema automatically.
 - **Database migrations** — Alembic revisions manage the staging and
-  golden schemas (`0003` creates `mdm_golden`); see
+  golden schemas (`0003` creates `mdm_golden`, `0004`/`0005` add the
+  golden-record search, filter and sort indexes); see
   [docs/migrations.md](docs/migrations.md).
 - **Health, readiness and metrics** — dependency-free liveness at
   `/health`, database readiness at `/ready` (503 when down) and
