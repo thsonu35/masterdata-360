@@ -46,6 +46,55 @@ class CustomerGoldenRecord(Base):
         CheckConstraint("version >= 1", name="chk_golden_version_positive"),
         Index("ix_golden_record_email", "email"),
         Index("ix_golden_record_gst_number", "gst_number"),
+        # Trigram GIN indexes backing the free-text search
+        # (ILIKE '%term%' across SEARCH_COLUMNS in
+        # app/repositories/golden.py; migration 0004). A leading
+        # wildcard cannot use the B-tree indexes above, so each
+        # searched column gets a gin_trgm_ops index the planner
+        # can bitmap-OR together. Requires the pg_trgm extension,
+        # which migration 0004 creates.
+        Index(
+            "ix_golden_record_name_trgm",
+            "customer_name",
+            postgresql_using="gin",
+            postgresql_ops={"customer_name": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_golden_record_email_trgm",
+            "email",
+            postgresql_using="gin",
+            postgresql_ops={"email": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_golden_record_phone_trgm",
+            "phone",
+            postgresql_using="gin",
+            postgresql_ops={"phone": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_golden_record_city_trgm",
+            "city",
+            postgresql_using="gin",
+            postgresql_ops={"city": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_golden_record_country_trgm",
+            "country",
+            postgresql_using="gin",
+            postgresql_ops={"country": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_golden_record_gst_number_trgm",
+            "gst_number",
+            postgresql_using="gin",
+            postgresql_ops={"gst_number": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_golden_record_golden_key_trgm",
+            "golden_key",
+            postgresql_using="gin",
+            postgresql_ops={"golden_key": "gin_trgm_ops"},
+        ),
         {"schema": "mdm_golden"},
     )
 
